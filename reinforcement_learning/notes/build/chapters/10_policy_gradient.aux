@@ -1,0 +1,101 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {11}Policy Gradient Methods}{89}{chapter.11}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{lof}{\contentsline {figure}{\numberline {11.1}{\ignorespaces A simple and effective policy for Mountain Car: push in the direction of the velocity.}}{89}{figure.caption.66}\protected@file@percent }
+\newlabel{fig:mountain_car_policy}{{11.1}{89}{A simple and effective policy for Mountain Car: push in the direction of the velocity}{figure.caption.66}{}}
+\newlabel{fig:mountain_car_policy@cref}{{[figure][1][11]11.1}{[1][89][]89}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {11.1}Policy-based reinforcement learning}{89}{section.11.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Pros:}{89}{section*.68}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11.2}{\ignorespaces A crude taxonomy of model-free RL approaches.}}{90}{figure.caption.67}\protected@file@percent }
+\newlabel{fig:pg_taxonomy}{{11.2}{90}{A crude taxonomy of model-free RL approaches}{figure.caption.67}{}}
+\newlabel{fig:pg_taxonomy@cref}{{[figure][2][11]11.2}{[1][89][]90}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Cons:}{90}{section*.69}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {11.1.1}Why a stochastic policy?}{90}{subsection.11.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11.2}Policy parameterization}{90}{section.11.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11.3}{\ignorespaces Short corridor with switched actions (Sutton \& Barto Example 13.1): all the states have the same features, so the policy is the same everywhere. The best value is reached by a stochastic policy, while $\varepsilon $-greedy can only choose between the two extremes.}}{91}{figure.caption.70}\protected@file@percent }
+\newlabel{fig:corridor_jp}{{11.3}{91}{Short corridor with switched actions (Sutton \& Barto Example 13.1): all the states have the same features, so the policy is the same everywhere. The best value is reached by a stochastic policy, while $\varepsilon $-greedy can only choose between the two extremes}{figure.caption.70}{}}
+\newlabel{fig:corridor_jp@cref}{{[figure][3][11]11.3}{[1][90][]91}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {11.1}{\ignorespaces Policy parameterizations and their score functions. For the Gaussian, $\boldsymbol  {\theta } = (\boldsymbol  {\theta }_\mu , \boldsymbol  {\theta }_\sigma )$ with $\mu = \boldsymbol  {\theta }_\mu ^\top \mathbf  {x}_\mu (s)$ and $\sigma = \exp \bigl  (\boldsymbol  {\theta }_\sigma ^\top \mathbf  {x}_\sigma (s)\bigr  )$; the score has one part for each.}}{91}{table.caption.71}\protected@file@percent }
+\newlabel{tab:other_policies}{{11.1}{91}{Policy parameterizations and their score functions. For the Gaussian, $\boldsymbol {\theta } = (\boldsymbol {\theta }_\mu , \boldsymbol {\theta }_\sigma )$ with $\mu = \boldsymbol {\theta }_\mu ^\top \mathbf {x}_\mu (s)$ and $\sigma = \exp \bigl (\boldsymbol {\theta }_\sigma ^\top \mathbf {x}_\sigma (s)\bigr )$; the score has one part for each}{table.caption.71}{}}
+\newlabel{tab:other_policies@cref}{{[table][1][11]11.1}{[1][91][]91}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {11.3}Objective functions}{91}{section.11.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Start value (episodic tasks).}{92}{section*.72}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Average value (continuing tasks).}{92}{section*.73}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Average reward per time-step.}{92}{section*.74}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{The state distribution $\mu $.}{92}{section*.75}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{The same approach for every $J$.}{92}{section*.76}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Why is $\nabla J(\boldsymbol  {\theta })$ hard?}{92}{section*.77}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11.4}The policy gradient theorem}{93}{section.11.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{What the theorem says.}{93}{section*.78}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Estimating the gradient.}{93}{section*.79}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {11.2}{\ignorespaces From the exact gradient to an update from experience, in three steps: each row removes one thing that cannot be computed. VFA prediction (left, with $\hat  {v}(s)$ short for $\hat  {v}(s,\mathbf  {w})$) is shown for comparison: steps 1 and 3 are the same tricks, step 2 is new.}}{94}{table.caption.80}\protected@file@percent }
+\newlabel{tab:vfa_vs_pg}{{11.2}{94}{From the exact gradient to an update from experience, in three steps: each row removes one thing that cannot be computed. VFA prediction (left, with $\hat {v}(s)$ short for $\hat {v}(s,\mathbf {w})$) is shown for comparison: steps 1 and 3 are the same tricks, step 2 is new}{table.caption.80}{}}
+\newlabel{tab:vfa_vs_pg@cref}{{[table][2][11]11.2}{[1][93][]94}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {11.5}REINFORCE: Monte Carlo policy gradient}{94}{section.11.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Why $\gamma ^t$?}{95}{section*.81}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11.4}{\ignorespaces Weight $\gamma ^t$ of step $t$ in $J(\boldsymbol  {\theta }) = v(s_0)$ for $\gamma = 0.9$.}}{95}{figure.caption.82}\protected@file@percent }
+\newlabel{fig:gamma_t_weights}{{11.4}{95}{Weight $\gamma ^t$ of step $t$ in $J(\boldsymbol {\theta }) = v(s_0)$ for $\gamma = 0.9$}{figure.caption.82}{}}
+\newlabel{fig:gamma_t_weights@cref}{{[figure][4][11]11.4}{[1][95][]95}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {11.5}{\ignorespaces REINFORCE with different step sizes on the short corridor of Sutton \& Barto Example 13.1.}}{96}{figure.caption.83}\protected@file@percent }
+\newlabel{fig:corridor_reinforce_alpha}{{11.5}{96}{REINFORCE with different step sizes on the short corridor of Sutton \& Barto Example 13.1}{figure.caption.83}{}}
+\newlabel{fig:corridor_reinforce_alpha@cref}{{[figure][5][11]11.5}{[1][95][]96}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Whitening \optbegin  }{96}{section*.84}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11.6}REINFORCE with baseline}{96}{section.11.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11.6}{\ignorespaces REINFORCE vs REINFORCE with baseline on the short corridor of Sutton \& Barto Example 13.1: the baseline makes learning much faster.}}{97}{figure.caption.85}\protected@file@percent }
+\newlabel{fig:corridor_baseline}{{11.6}{97}{REINFORCE vs REINFORCE with baseline on the short corridor of Sutton \& Barto Example 13.1: the baseline makes learning much faster}{figure.caption.85}{}}
+\newlabel{fig:corridor_baseline@cref}{{[figure][6][11]11.6}{[1][96][]97}{}{}{}}
+\@setckpt{chapters/10_policy_gradient}{
+\setcounter{page}{98}
+\setcounter{equation}{0}
+\setcounter{enumi}{0}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{11}
+\setcounter{section}{6}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{6}
+\setcounter{table}{2}
+\setcounter{parentequation}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{18}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{122}
+\setcounter{float@type}{32}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{caption@flags}{2}
+\setcounter{continuedfloat}{0}
+\setcounter{tcbbreakpart}{1}
+\setcounter{tcblayer}{0}
+\setcounter{tcolorbox@number}{55}
+\setcounter{tcbrastercolumn}{1}
+\setcounter{tcbrasterrow}{1}
+\setcounter{tcbrasternum}{1}
+\setcounter{tcbraster}{0}
+\setcounter{lstnumber}{1}
+\setcounter{tcblisting}{0}
+\setcounter{subfigure}{0}
+\setcounter{subtable}{0}
+\setcounter{LT@tables}{1}
+\setcounter{LT@chunks}{4}
+\setcounter{tcb@cnt@esempio}{0}
+\setcounter{tcb@cnt@algobox}{2}
+\setcounter{tcb@cnt@defbox}{1}
+\setcounter{theorem}{1}
+\setcounter{lstlisting}{0}
+}

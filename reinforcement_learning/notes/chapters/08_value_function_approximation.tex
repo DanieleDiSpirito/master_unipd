@@ -1,0 +1,593 @@
+% !TEX root = ../main.tex
+\chapter{Value Function Approximation}
+Up until now all the approaches for prediction and control were based on estimates of $v$ and $q$ stored in a \textbf{lookup table}: every state $s$ has an entry $V(s)$, or every pair $(s,a)$ has an entry $Q(s,a)$ (\textit{tabular RL}).
+
+In large problems (Backgammon: $10^{20}$ states, Go: $10^{170}$ states, autonomous driving: continuous state space) tabular RL has three limits:
+\begin{itemize}
+    \item \textbf{Memory:} the tables are impossible to store;
+    \item \textbf{Data/Time:} filling every entry with a good estimate requires a huge amount of data;
+    \item \textbf{No generalization:} a single update only changes one element of the table.
+\end{itemize}
+
+\section{From tables to function approximation}
+The solution for large MDPs is to estimate the value function with a \textbf{function approximator} parameterized by a weight vector $\mathbf{w} \in \R^d$, with $d \ll |\mathcal{S}|$:
+\[
+\hat{v}(s,\mathbf{w}) \approx v_\pi(s), \qquad \hat{q}(s,a,\mathbf{w}) \approx q_\pi(s,a)
+\]
+In this way we \textbf{generalize} from seen states to unseen states: a change of $\mathbf{w}$ (after one step or one episode) potentially changes the estimates of \emph{all} the states. This is exactly what happens in supervised learning, where we look for a function able to describe the phenomenon also on unseen data.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, thick, minimum width=2.2cm, minimum height=1.8cm},
+    arr/.style={-{Latex[length=2.5mm]}, thick}
+]
+\node[box] (v) at (0,0) {};
+\draw[thick] (-1.1,-0.05) .. controls (-0.6,0.6) and (-0.3,0.4) .. (-0.1,0.0)
+             .. controls (0.1,-0.4) and (0.5,0.9) .. (1.1,0.2);
+\node at (0,-0.55) {$\mathbf{w}$};
+\draw[arr] (0,-1.9) node[below] {$s$} -- (v.south);
+\draw[arr] (v.north) -- (0,1.7) node[above] {$\hat{v}(s,\mathbf{w})$};
+\node[box] (q) at (4,0) {};
+\draw[thick] (2.9,-0.05) .. controls (3.4,0.6) and (3.7,0.4) .. (3.9,0.0)
+             .. controls (4.1,-0.4) and (4.5,0.9) .. (5.1,0.2);
+\node at (4,-0.55) {$\mathbf{w}$};
+\draw[arr] (3.6,-1.9) node[below] {$s$} -- (3.6,-0.9);
+\draw[arr] (4.4,-1.9) node[below] {$a$} -- (4.4,-0.9);
+\draw[arr] (q.north) -- (4,1.7) node[above] {$\hat{q}(s,a,\mathbf{w})$};
+\end{tikzpicture}
+\caption{Function approximators with parameters $\mathbf{w}$ for the state-value function (left) and the action-value function (right).}
+\label{fig:vfa_boxes}
+\end{figure}
+
+In principle every supervised learning approach can be used (linear regression, neural networks, SVM, decision trees, ensembles, \dots), but we prefer \textbf{differentiable} approaches, that can learn incrementally while experience is collected:
+\begin{itemize}
+    \item \textbf{linear approaches:} simple, with theoretical guarantees, but they require the design of features;
+    \item \textbf{neural networks:} they learn the features by themselves, but have no guarantees and are more complex.
+\end{itemize}
+Note that RL data are \textbf{not i.i.d.}: consecutive states are correlated, which is a challenge for stochastic gradient descent.
+
+\section{The prediction objective}
+In the tabular case every state can be estimated exactly; with function approximation improving one state can worsen the others, so we must say which states matter more through a state distribution $\mu(s) \geq 0$, $\sum_s\mu(s) = 1$.
+
+\begin{defbox}{Mean Squared Value Error}
+\[
+\overline{\mathrm{VE}}(\mathbf{w}) \doteq \sum_{s\in\mathcal{S}} \mu(s)\bigl[v_\pi(s) - \hat{v}(s,\mathbf{w})\bigr]^2
+\]
+In the on-policy case $\mu$ is the distribution of the states visited under $\pi$, so the objective can be written as
+\[
+J(\mathbf{w}) = \E_\pi\bigl[(v_\pi(S) - \hat{v}(S,\mathbf{w}))^2\bigr]
+\]
+\end{defbox}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\textwidth]{figures/chapter8/ve_mu_weighting.png}
+    \caption{Same true values and same linear model, but different weightings $\mu$: the distribution decides where the fit is good.}
+    \label{fig:ve_mu}
+\end{figure}
+
+\section{Stochastic Gradient Descent}
+Let $J(\mathbf{w})$ be a differentiable function of $\mathbf{w}$, with gradient $\nabla_\mathbf{w}J(\mathbf{w}) = \bigl(\frac{\partial J}{\partial w_1},\dots,\frac{\partial J}{\partial w_d}\bigr)^\top$. Gradient descent moves $\mathbf{w}$ in the direction of the negative gradient:
+\[
+\Delta \mathbf{w} = -\tfrac{1}{2}\alpha \nabla_\mathbf{w} J(\mathbf{w}) = \alpha\, \E_\pi\bigl[(v_\pi(S) - \hat{v}(S,\mathbf{w}))\nabla_\mathbf{w}\hat{v}(S,\mathbf{w})\bigr]
+\]
+\textbf{Stochastic} gradient descent samples the gradient (its expected update is the full gradient update):
+\[
+\mathbf{w}_{t+1} = \mathbf{w}_t + \alpha\bigl[v_\pi(S_t) - \hat{v}(S_t,\mathbf{w}_t)\bigr]\nabla_\mathbf{w}\hat{v}(S_t,\mathbf{w}_t)
+\]
+and converges with the usual conditions $\sum_t\alpha_t = \infty$, $\sum_t\alpha_t^2 < \infty$.
+
+\subsection{The linear case}
+The value function is a linear combination of features $\mathbf{x}(S) = (x_1(S),\dots,x_d(S))^\top$:
+\[
+\hat{v}(S,\mathbf{w}) = \mathbf{x}(S)^\top\mathbf{w} = \sum_{j=1}^{d} x_j(S)\, w_j
+\]
+The objective is quadratic (convex) in $\mathbf{w}$, so SGD reaches the \emph{global} optimum, i.e.\ the best linear fit. Since $\nabla_\mathbf{w}\hat{v}(S,\mathbf{w}) = \mathbf{x}(S)$:
+\[
+\Delta\mathbf{w} = \alpha\bigl(v_\pi(S) - \hat{v}(S,\mathbf{w})\bigr)\mathbf{x}(S)
+\qquad
+\text{(step size} \times \text{prediction error} \times \text{feature value)}
+\]
+\textbf{Tabular RL is a special case of linear VFA}: with one-hot features $\mathbf{x}(S) = (\mathds{1}(S=s_1),\dots,\mathds{1}(S=s_n))^\top$ there is one weight per state, $\hat{v}(s_i,\mathbf{w}) = w_i$, and the update above is exactly the tabular update.
+
+\subsection{Targets instead of the true value}
+The updates above use $v_\pi(S)$, which is only available from an oracle: in RL there is no supervision, only rewards. As in tabular RL we replace $v_\pi$ with a \textbf{target}, building a supervised dataset of pairs $(S_t, \text{target}_t)$:
+\begin{itemize}
+    \item \textbf{MC:} the return $G_t$;
+    \item \textbf{TD(0):} the TD target $R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w})$;
+    \item \textbf{TD($\lambda$):} the $\lambda$-return $G^\lambda_t$.
+\end{itemize}
+
+\section{Prediction with VFA}
+\subsection{Monte Carlo}
+$G_t$ is an \emph{unbiased}, noisy sample of $v_\pi(S_t)$:
+\[
+\Delta\mathbf{w} = \alpha\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{v}(S_t,\mathbf{w})
+\]
+(in the linear case $\nabla_\mathbf{w}\hat{v} = \mathbf{x}(S_t)$). Gradient MC converges to the global optimum in the linear case and to a local optimum in the non-linear case.
+
+\begin{algobox}{Gradient Monte Carlo for estimating $\hat{v} \approx v_\pi$}
+\raggedright
+Input: the policy $\pi$ to be evaluated\\
+Input: a differentiable function $\hat{v} : \mathcal{S}\times\R^d \to \R$\\
+Algorithm parameter: step size $\alpha > 0$\\
+Initialize value-function weights $\mathbf{w}\in\R^d$ arbitrarily (e.g., $\mathbf{w}=\mathbf{0}$)
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Generate an episode $S_0, A_0, R_1, S_1, A_1, \dots, R_T, S_T$ using $\pi$\\
+\hspace*{1.5em}Loop for each step of episode, $t = 0, 1, \dots, T-1$:\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[G_t - \hat{v}(S_t,\mathbf{w})\bigr]\nabla\hat{v}(S_t,\mathbf{w})$
+\end{algobox}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/chapter8/grid_mc_linear_vs_tabular.png}
+    \caption{Generalization: gradient MC with linear features $(1,x,y)$ (top) vs tabular (bottom) on the $3\times3$ grid world example of the lectures. The dashed cells are never visited: the linear approximation learns them anyway, the tabular estimates stay at 0.}
+    \label{fig:grid_mc}
+\end{figure}
+
+\subsection{TD(0) and semi-gradient methods}
+The TD target is a \emph{biased} sample of $v_\pi(S_t)$:
+\[
+\Delta\mathbf{w} = \alpha\bigl(R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{v}(S_t,\mathbf{w}) = \alpha\,\delta_t\,\nabla_\mathbf{w}\hat{v}(S_t,\mathbf{w})
+\]
+In MC the target does not depend on $\mathbf{w}$, while in TD it does (as in every bootstrapping method). The update considers the effect of $\mathbf{w}$ on the estimate $\hat{v}(S_t,\mathbf{w})$ but ignores its effect on the target: it is not a true gradient, hence the name \textbf{semi-gradient}. Linear TD(0) converges close to the global optimum (the TD fixed point).
+
+\begin{algobox}{Semi-gradient TD(0) for estimating $\hat{v} \approx v_\pi$}
+\raggedright
+Input: the policy $\pi$ to be evaluated\\
+Input: a differentiable function $\hat{v} : \mathcal{S}^+\times\R^d \to \R$ such that $\hat{v}(\text{terminal},\cdot) = 0$\\
+Algorithm parameter: step size $\alpha > 0$\\
+Initialize value-function weights $\mathbf{w}\in\R^d$ arbitrarily (e.g., $\mathbf{w}=\mathbf{0}$)
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize $S$\\
+\hspace*{1.5em}Loop for each step of episode:\\
+\hspace*{3em}Choose $A \sim \pi(\cdot \mid S)$\\
+\hspace*{3em}Take action $A$, observe $R, S'$\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})\bigr]\nabla\hat{v}(S,\mathbf{w})$\\
+\hspace*{3em}$S \leftarrow S'$\\
+\hspace*{1.5em}until $S$ is terminal
+\end{algobox}
+
+\subsection{n-step semi-gradient TD}
+The target is the $n$-step return $G_{t:t+n} = R_{t+1} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n\hat{v}(S_{t+n},\mathbf{w}_{t+n-1})$, which interpolates between TD(0) and MC.
+
+\begin{algobox}{$n$-step semi-gradient TD for estimating $\hat{v} \approx v_\pi$}
+\raggedright
+Input: the policy $\pi$ to be evaluated\\
+Input: a differentiable function $\hat{v} : \mathcal{S}^+\times\R^d \to \R$ such that $\hat{v}(\text{terminal},\cdot) = 0$\\
+Algorithm parameters: step size $\alpha > 0$, a positive integer $n$\\
+Initialize value-function weights $\mathbf{w}$ arbitrarily (e.g., $\mathbf{w}=\mathbf{0}$)\\
+All store and access operations ($S_t$ and $R_t$) can take their index mod $n+1$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize and store $S_0 \neq \text{terminal}$\\
+\hspace*{1.5em}$T \leftarrow \infty$\\
+\hspace*{1.5em}Loop for $t = 0,1,2,\dots$:\\
+\hspace*{3em}If $t < T$, then:\\
+\hspace*{4.5em}Take an action according to $\pi(\cdot \mid S_t)$\\
+\hspace*{4.5em}Observe and store the next reward as $R_{t+1}$ and the next state as $S_{t+1}$\\
+\hspace*{4.5em}If $S_{t+1}$ is terminal, then $T \leftarrow t+1$\\
+\hspace*{3em}$\tau \leftarrow t-n+1$ \quad ($\tau$ is the time whose state's estimate is being updated)\\
+\hspace*{3em}If $\tau \geq 0$:\\
+\hspace*{4.5em}$G \leftarrow \displaystyle\sum_{i=\tau+1}^{\min(\tau+n,T)} \gamma^{i-\tau-1}R_i$\\
+\hspace*{4.5em}If $\tau+n<T$, then: $G \leftarrow G+\gamma^n \hat{v}(S_{\tau+n},\mathbf{w})$ \hfill $(G_{\tau:\tau+n})$\\
+\hspace*{4.5em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[G - \hat{v}(S_\tau,\mathbf{w})\bigr]\nabla\hat{v}(S_\tau,\mathbf{w})$\\
+\hspace*{1.5em}Until $\tau=T-1$
+\end{algobox}
+
+\subsection{TD($\lambda$)}
+The $\lambda$-return $G^\lambda_t$ is also a biased sample of $v_\pi(S_t)$; each label combines all the $n$-step returns (less bias than TD(0), less variance than MC).
+\begin{itemize}
+    \item \textbf{Forward view:} $\;\Delta\mathbf{w} = \alpha\bigl(G^\lambda_t - \hat{v}(S_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{v}(S_t,\mathbf{w})$
+    \item \textbf{Backward view:}
+    \begin{align*}
+    \delta_t &= R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w}) \\
+    \mathbf{E}_t &= \gamma\lambda\,\mathbf{E}_{t-1} + \nabla_\mathbf{w}\hat{v}(S_t,\mathbf{w}) \\
+    \Delta\mathbf{w} &= \alpha\,\delta_t\,\mathbf{E}_t
+    \end{align*}
+\end{itemize}
+The eligibility trace is now a \textbf{vector} $\mathbf{E}_t \in \R^d$, with one entry per \emph{weight} instead of one per state. The tabular algorithm of the previous chapter, written in vector form ($\mathbf{V}, \mathbf{E} \in \R^{|\mathcal{S}|}$, $\mathbf{1}_S$ the one-hot vector of $S$), is
+\[
+\mathbf{E} \leftarrow \gamma\lambda\mathbf{E} + \mathbf{1}_S, \qquad \mathbf{V} \leftarrow \mathbf{V} + \alpha\,\delta\,\mathbf{E}
+\]
+With function approximation $\mathbf{1}_S$ becomes $\nabla\hat{v}(S,\mathbf{w})$ and $\mathbf{V}$ becomes $\mathbf{w}$ (with one-hot features we are back to the table).
+
+\paragraph{Traces on the states or on the weights?} Keeping one trace per visited state and summing their features, $\mathbf{w} \leftarrow \mathbf{w} + \alpha\,\delta\sum_s E_t(s)\,\mathbf{x}(s)$, is equivalent in the linear case to keeping one trace per weight:
+\[
+\mathbf{E}_t \doteq \sum_s E_t(s)\,\mathbf{x}(s)
+= \gamma\lambda\sum_s E_{t-1}(s)\,\mathbf{x}(s) + \sum_s\mathds{1}(S_t = s)\,\mathbf{x}(s)
+= \gamma\lambda\,\mathbf{E}_{t-1} + \mathbf{x}(S_t)
+\]
+The trace on the weights costs $O(d)$ per step whatever the number of visited states (also continuous ones), and it is the one used by the book. The equivalence is exact only if $\nabla\hat{v}$ does not depend on $\mathbf{w}$ (linear in the weights; the features can be non-linear in $s$). With a neural network the trace on the weights uses the gradients computed with the weights of that time, $\mathbf{E}_t = \sum_{k\leq t}(\gamma\lambda)^{t-k}\nabla\hat{v}(S_k,\mathbf{w}_k)$; for small $\alpha$ the difference is negligible. In deep RL the forward view on stored trajectories is mostly used ($\lambda$-returns, GAE).
+
+\begin{algobox}{Semi-gradient TD($\lambda$) for estimating $\hat{v} \approx v_\pi$}
+\raggedright
+Input: the policy $\pi$ to be evaluated\\
+Input: a differentiable function $\hat{v} : \mathcal{S}^+\times\R^d \to \R$ such that $\hat{v}(\text{terminal},\cdot) = 0$\\
+Algorithm parameters: step size $\alpha > 0$, trace decay rate $\lambda \in [0,1]$\\
+Initialize value-function weights $\mathbf{w}$ arbitrarily (e.g., $\mathbf{w}=\mathbf{0}$)
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize $S$\\
+\hspace*{1.5em}$\mathbf{E} \leftarrow \mathbf{0}$ \hfill (a $d$-dimensional vector)\\
+\hspace*{1.5em}Loop for each step of episode:\\
+\hspace*{3em}Choose $A \sim \pi(\cdot \mid S)$\\
+\hspace*{3em}Take action $A$, observe $R, S'$\\
+\hspace*{3em}$\mathbf{E} \leftarrow \gamma\lambda\mathbf{E} + \nabla\hat{v}(S,\mathbf{w})$\\
+\hspace*{3em}$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\,\delta\,\mathbf{E}$\\
+\hspace*{3em}$S \leftarrow S'$\\
+\hspace*{1.5em}until $S'$ is terminal
+\end{algobox}
+
+\subsection{Convergence of prediction algorithms}
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}*{2}{>{\raggedright\arraybackslash}p{5.2cm}}}
+\toprule
+\textbf{Method} & \textbf{Linear features} & \textbf{Non-linear (e.g.\ neural network)} \\
+\midrule
+MC & converges to the global optimum & converges to a local optimum (unbiased target) \\
+TD(0) & converges to the TD fixed point (near the optimum) & no guarantee: can diverge \\
+$n$-step TD & converges & no guarantee: can diverge \\
+TD($\lambda$) & converges, for all $\lambda$ & no guarantee: can diverge \\
+\bottomrule
+\end{tabular}
+\caption{Convergence of on-policy prediction algorithms with function approximation (semi-gradient updates for the TD methods).}
+\label{tab:vfa_pred_convergence}
+\end{table}
+The error of the TD fixed point is bounded with respect to the best possible:
+\[
+\overline{\mathrm{VE}}(\mathbf{w}_{TD}) \leq \frac{1}{1-\gamma}\min_\mathbf{w}\overline{\mathrm{VE}}(\mathbf{w})
+\]
+Off-policy, even linear TD can diverge.
+
+\section{Feature construction}
+Linear methods are efficient and have good convergence properties, but their quality depends on the \textbf{features}, where prior domain knowledge is important. A good set of features is a trade-off between:
+\begin{itemize}
+    \item \textbf{generalization:} similar states get similar values, so what is learned in one state is transferred to the similar ones;
+    \item \textbf{discrimination:} states with different values can be distinguished, otherwise the estimates blur together and the policy is suboptimal.
+\end{itemize}
+Aggregating all the states gives maximum generalization; a table gives maximum discrimination.
+
+\subsection{State aggregation}
+States are grouped together, with one weight for each group: the features are one-hot over the groups (exactly one active) and $\hat{v}$ is piecewise constant.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter8/state_aggregation_mc_vs_td.png}
+        \caption{Asymptotic solutions.}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter8/state_aggregation_rmse.png}
+        \caption{Learning curves, first 30 episodes.}
+    \end{subfigure}
+    \caption{MC vs semi-gradient TD with state aggregation (1000-state random walk, Sutton \& Barto Example 9.1).}
+    \label{fig:state_agg_mc_td}
+\end{figure}
+Figure~\ref{fig:state_agg_mc_td} shows the bias-variance trade-off: asymptotically MC is better (unbiased target), while TD bootstraps from its own approximate values and is biased; but early on TD is faster thanks to its lower-variance targets.
+
+\subsection{Coarse coding}
+Each feature responds to a broad region of the state space (receptive field) and the fields \textbf{overlap}: a state activates several features, and the pattern of active features represents the state. With fewer, broader features the representation is compact but can still capture fine distinctions. The width of the features controls the initial generalization, while the final accuracy depends on their density (Sutton \& Barto Example 9.3).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick, fill=blue!8] (0,0) circle (2.2);
+\foreach \c/\act in {(-0.9,0.9)/0, (0.9,0.9)/0, (-1.2,-0.4)/0, (1.2,-0.4)/1, (0,-1.1)/1, (0,0.3)/1}
+{
+  \ifnum\act=1
+    \draw[very thick, black] \c circle (1.05);
+  \else
+    \draw[thin, gray] \c circle (1.05);
+  \fi
+}
+\fill[red!70!black] (0.55,-0.55) circle (2.5pt) node[below right, font=\small] {$s$};
+\node[font=\small] at (3.6,0.3) {$\mathbf{x}(s) = \begin{pmatrix} 0\\0\\0\\1\\1\\1 \end{pmatrix}$};
+\end{tikzpicture}
+\caption{Coarse coding: the state $s$ falls inside three of the six receptive fields, so three binary features are active.}
+\label{fig:coarse_coding}
+\end{figure}
+
+\subsection{Tile coding}
+Tile coding is a structured coarse coding: the receptive fields are tiles of multiple \textbf{overlapping grids (tilings)}, each offset from the others.
+\begin{itemize}
+    \item The features are binary and there is exactly one active tile per tiling, so the number of active features is fixed and so is the cost of each update; the step size is usually $\alpha = \alpha_0/n$, with $n$ the number of tilings.
+    \item The active tile is found with a simple division: it is very fast.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.8]
+\draw[step=2, thick, violet!70!black] (0,0) grid (6,6);
+\fill[violet!25, opacity=0.6] (2,2) rectangle (4,4);
+\begin{scope}[shift={(0.8,-0.7)}]
+\draw[step=2, thick, orange!80!black] (0,0) grid (6,6);
+\fill[orange!30, opacity=0.6] (2,2) rectangle (4,4);
+\end{scope}
+\fill[red!70!black] (3.3,2.9) circle (3pt) node[above right, font=\small] {$s$};
+\node[violet!70!black, font=\small] at (3,6.4) {tiling 1};
+\node[orange!80!black, font=\small] at (3.8,-1.1) {tiling 2};
+\end{tikzpicture}
+\caption{Tile coding with two offset tilings: $s$ activates one tile per tiling, and $\hat{v}(s,\mathbf{w})$ is the sum of the two corresponding weights.}
+\label{fig:tile_coding}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/chapter8/one_update_changes.png}
+    \caption{What one update at a single state changes with the three feature designs (step size divided by the number of active features): one block for aggregation, the union of the active intervals for coarse coding, a staircase for tile coding. The shape of the change is the generalization.}
+    \label{fig:one_update_changes}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{p{2.6cm}p{2.4cm}p{4cm}p{4cm}}
+\toprule
+\textbf{Design} & \textbf{Active features} & \textbf{Generalization} & \textbf{Notes} \\
+\midrule
+State aggregation & exactly 1 & only inside the group (piecewise constant) & tabular = groups of one state \\
+Coarse coding & several (variable) & to the states sharing an active feature & width $\to$ generalization, density $\to$ accuracy \\
+Tile coding & 1 per tiling & a staircase around the state & $\alpha = \alpha_0/n$, fast \\
+\bottomrule
+\end{tabular}
+\caption{Feature design summary. In all three cases $\hat{v}$ is linear in $\mathbf{w}$ with binary features.}
+\label{tab:feature_design}
+\end{table}
+
+With deep networks the features are \textbf{learned} from raw inputs together with the mapping, instead of being designed. This requires much more data and compute, tuning of the architecture, and there is no convergence guarantee with bootstrapping (next chapter).
+
+\section{Control with VFA}
+\label{sec:vfa_control}
+We apply generalized policy iteration with \emph{approximate} policy evaluation, $\hat{q}(\cdot,\cdot,\mathbf{w}) \approx q_\pi$, and $\varepsilon$-greedy policy improvement.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \coordinate (P) at (6,0);
+  \draw[thick] (0,2.4) -- (P);
+  \draw[thick] (0.7,-1.22) -- (P);
+  \node[above, rotate=-21.8, font=\footnotesize] at (2.95,1.3) {$\hat{q}_\mathbf{w} = q_\pi$};
+  \node[below, rotate=13, font=\footnotesize] at (2.9,-0.7) {$\pi = \varepsilon\text{-greedy}(\hat{q}_\mathbf{w})$};
+  \node[right, font=\footnotesize] at (6.05,0) {$\hat{q}_\mathbf{w} \approx q_*$};
+  \node[left, font=\footnotesize] at (0.3,0.9) {starting $\mathbf{w}$};
+  \draw[-{Latex[length=2mm]}, arrowblue, thick] (0.3,0.7) -- (1.2,-0.9);
+  \draw[-{Latex[length=2mm]}, arrowblue, thick] (1.2,-0.9) -- (2.0,1.55);
+  \draw[-{Latex[length=2mm]}, arrowblue, thick] (2.0,1.55) -- (2.8,-0.53);
+  \draw[-{Latex[length=2mm]}, arrowblue, thick] (2.8,-0.53) -- (3.5,1.0);
+  \draw[-{Latex[length=2mm]}, arrowblue, thick] (3.5,1.0) -- (4.1,-0.32);
+  \draw[-{Latex[length=2mm]}, arrowblue, thick] (4.1,-0.32) -- (4.6,0.55);
+\end{tikzpicture}
+\caption{Generalized policy iteration with approximate policy evaluation.}
+\label{fig:gpi_vfa}
+\end{figure}
+
+We minimise $J(\mathbf{w}) = \E_\pi\bigl[(q_\pi(S,A) - \hat{q}(S,A,\mathbf{w}))^2\bigr]$ with SGD:
+\[
+\Delta\mathbf{w} = \alpha\bigl(q_\pi(S,A) - \hat{q}(S,A,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{q}(S,A,\mathbf{w})
+\]
+In the linear case state and action are represented by $\mathbf{x}(S,A)$, with $\hat{q}(S,A,\mathbf{w}) = \mathbf{x}(S,A)^\top\mathbf{w}$ and $\nabla_\mathbf{w}\hat{q} = \mathbf{x}(S,A)$. Again $q_\pi$ is replaced by a target:
+\begin{itemize}
+    \item \textbf{MC:} $\;\Delta\mathbf{w} = \alpha\bigl(G_t - \hat{q}(S_t,A_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{q}(S_t,A_t,\mathbf{w})$
+    \item \textbf{SARSA (TD(0)):} $\;\Delta\mathbf{w} = \alpha\bigl(R_{t+1} + \gamma\hat{q}(S_{t+1},A_{t+1},\mathbf{w}) - \hat{q}(S_t,A_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{q}(S_t,A_t,\mathbf{w})$
+    \item \textbf{Forward-view TD($\lambda$):} $\;\Delta\mathbf{w} = \alpha\bigl(q^\lambda_t - \hat{q}(S_t,A_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{q}(S_t,A_t,\mathbf{w})$
+    \item \textbf{Backward-view TD($\lambda$), i.e.\ SARSA($\lambda$):}
+    \begin{align*}
+    \delta_t &= R_{t+1} + \gamma\hat{q}(S_{t+1},A_{t+1},\mathbf{w}) - \hat{q}(S_t,A_t,\mathbf{w}) \\
+    \mathbf{E}_t &= \gamma\lambda\,\mathbf{E}_{t-1} + \nabla_\mathbf{w}\hat{q}(S_t,A_t,\mathbf{w}) \\
+    \Delta\mathbf{w} &= \alpha\,\delta_t\,\mathbf{E}_t
+    \end{align*}
+\end{itemize}
+
+\begin{algobox}{Episodic semi-gradient SARSA for estimating $\hat{q} \approx q_*$}
+\raggedright
+Input: a differentiable action-value function parameterization $\hat{q} : \mathcal{S}\times\mathcal{A}\times\R^d \to \R$\\
+Algorithm parameters: step size $\alpha > 0$, small $\varepsilon > 0$\\
+Initialize value-function weights $\mathbf{w}\in\R^d$ arbitrarily (e.g., $\mathbf{w}=\mathbf{0}$)
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}$S, A \leftarrow$ initial state and action of episode (e.g., $\varepsilon$-greedy)\\
+\hspace*{1.5em}Loop for each step of episode:\\
+\hspace*{3em}Take action $A$, observe $R, S'$\\
+\hspace*{3em}If $S'$ is terminal:\\
+\hspace*{4.5em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[R - \hat{q}(S,A,\mathbf{w})\bigr]\nabla\hat{q}(S,A,\mathbf{w})$\\
+\hspace*{4.5em}Go to next episode\\
+\hspace*{3em}Choose $A'$ as a function of $\hat{q}(S',\cdot,\mathbf{w})$ (e.g., $\varepsilon$-greedy)\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[R + \gamma\hat{q}(S',A',\mathbf{w}) - \hat{q}(S,A,\mathbf{w})\bigr]\nabla\hat{q}(S,A,\mathbf{w})$\\
+\hspace*{3em}$S \leftarrow S'$\\
+\hspace*{3em}$A \leftarrow A'$
+\end{algobox}
+Updating $\mathbf{w}$ changes $\hat{q}$ and hence the $\varepsilon$-greedy policy (GPI); since $A'$ is the action actually taken, the algorithm is on-policy. Optimistic initialization of $\mathbf{w}$ can foster exploration.
+
+\begin{algobox}{SARSA($\lambda$) with binary features and linear function approximation}
+\raggedright
+Input: a function $\mathcal{F}(s,a)$ returning the set of (indices of) active features for $s,a$\\
+Algorithm parameters: step size $\alpha > 0$, trace decay rate $\lambda\in[0,1]$, small $\varepsilon > 0$\\
+Initialize $\mathbf{w} = (w_1,\dots,w_d)^\top$ (e.g., $\mathbf{w}=\mathbf{0}$) and $\mathbf{E} = (E_1,\dots,E_d)^\top$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize $S$; choose $A$ $\varepsilon$-greedy according to $\hat{q}(S,\cdot,\mathbf{w})$; $\mathbf{E} \leftarrow \mathbf{0}$\\
+\hspace*{1.5em}Loop for each step of episode:\\
+\hspace*{3em}Take action $A$, observe $R, S'$; \quad $\delta \leftarrow R$\\
+\hspace*{3em}Loop for $i$ in $\mathcal{F}(S,A)$:\\
+\hspace*{4.5em}$\delta \leftarrow \delta - w_i$\\
+\hspace*{4.5em}$E_i \leftarrow E_i + 1$ \; or \; $E_i \leftarrow 1$ \hfill (accumulating or replacing traces)\\
+\hspace*{3em}If $S'$ is terminal then: $\mathbf{w} \leftarrow \mathbf{w} + \alpha\delta\mathbf{E}$; go to the next episode\\
+\hspace*{3em}Choose $A'$ $\varepsilon$-greedy according to $\hat{q}(S',\cdot,\mathbf{w})$\\
+\hspace*{3em}Loop for $i$ in $\mathcal{F}(S',A')$: \; $\delta \leftarrow \delta + \gamma w_i$\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha\delta\mathbf{E}$; \quad $\mathbf{E} \leftarrow \gamma\lambda\mathbf{E}$\\
+\hspace*{3em}$S \leftarrow S'$; \quad $A \leftarrow A'$
+\end{algobox}
+Since $\hat{q}$ is the sum of the weights of the active features, $\delta$ is computed by subtracting the active weights of $(S,A)$ and adding (discounted) those of $(S',A')$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.45\textwidth]{figures/chapter8/mountain_car_lambda.png}
+    \caption{SARSA($\lambda$) with tile coding as a function of $\lambda$, with accumulating and replacing traces (Mountain Car, Sutton \& Barto Example 10.1 and Fig.~12.14; lower is better).}
+    \label{fig:mountain_car_lambda}
+\end{figure}
+Figure~\ref{fig:mountain_car_lambda} shows that bootstrapping helps: $\lambda = 1$ (MC) is the worst, and the best is an intermediate $\lambda$. Accumulating traces can grow large when the same features stay active for many steps, while replacing traces stay $\leq 1$.
+
+\paragraph{Q-learning with VFA.} The target uses the greedy action:
+\[
+\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl(R_{t+1} + \gamma\max_a\hat{q}(S_{t+1},a,\mathbf{w}) - \hat{q}(S_t,A_t,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{q}(S_t,A_t,\mathbf{w})
+\]
+This is the starting point of DQN, but it combines function approximation, bootstrapping and off-policy training: already with linear features it can diverge.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Algorithm} & \textbf{Tabular} & \textbf{Linear features} & \textbf{Non-linear} \\
+\midrule
+Monte Carlo control & converges & chatters near $q_*$ & can diverge \\
+SARSA & converges & chatters near $q_*$ & can diverge \\
+Q-learning & converges & can diverge & can diverge \\
+\bottomrule
+\end{tabular}
+\caption{Convergence of control algorithms. \emph{Chatters near $q_*$}: the weights do not settle, they keep oscillating around a near-optimal value function. \emph{Can diverge}: no convergence guarantee, the weights can blow up.}
+\label{tab:vfa_control_convergence}
+\end{table}
+
+\paragraph{The deadly triad \optbegin} Instability and divergence can arise when we combine (1) function approximation, (2) bootstrapping, (3) off-policy training. Any two are fine, all three together can make the weights diverge (Baird's counterexample, Sutton \& Barto Example 11.1). \optend
+
+\section{Batch methods}
+\label{sec:vfa_batch}
+Incremental methods use each sample once and throw it away. Batch methods look for the value function that \textbf{best fits all the experience} collected so far, either solving directly for it (least squares) or replaying the data many times with SGD (experience replay).
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{*{4}{>{\raggedright\arraybackslash}p{3.1cm}}}
+\toprule
+\textbf{Method} & \textbf{When we update} & \textbf{Pros} & \textbf{Cons} \\
+\midrule
+Incremental \newline (TD(0), SARSA, TD($\lambda$)) & after every step, then the sample is discarded & $O(d)$ per step, nothing to store & each sample used once; consecutive samples are correlated \\
+Least squares \newline (LSTD, LSPI) & once the batch is collected: $\mathbf{w} = \mathbf{A}^{-1}\mathbf{b}$ & best fit to all the data, no step size & $O(d^2)$ memory, $O(d^3)$ to solve; linear features only \\
+Experience replay \newline (DQN) & every step, on a random mini-batch from a replay memory & samples reused, correlations broken & needs memory; old data come from older policies (off-policy) \\
+\bottomrule
+\end{tabular}
+\caption{Incremental methods, least squares and experience replay.}
+\label{tab:batch_methods}
+\end{table}
+
+\subsection{Least-squares prediction}
+Given experience $\mathcal{D} = \{\langle s_1, v^\pi_1\rangle,\dots,\langle s_T, v^\pi_T\rangle\}$, least squares minimises
+\[
+LS(\mathbf{w}) = \sum_{t=1}^{T}\bigl(v^\pi_t - \hat{v}(s_t,\mathbf{w})\bigr)^2
+\]
+With linear features the minimum is where the expected update is zero:
+\[
+\sum_{t=1}^{T}\mathbf{x}(s_t)\bigl(v^\pi_t - \mathbf{x}(s_t)^\top\mathbf{w}\bigr) = 0
+\;\Longrightarrow\;
+\mathbf{w} = \Bigl(\sum_{t=1}^{T}\mathbf{x}(s_t)\mathbf{x}(s_t)^\top\Bigr)^{-1}\sum_{t=1}^{T}\mathbf{x}(s_t)\,v^\pi_t
+\]
+i.e.\ the linear regression solution $(X^\top X)^{-1}X^\top\mathbf{y}$, with cost $O(d^3)$ (or $O(d^2)$ per sample incrementally, with Sherman--Morrison) and no step size to tune.
+
+\subsection{LSMC, LSTD and LSTD($\lambda$)}
+Since $v^\pi_t$ is unknown we use a target and solve for the fixed point. For LSTD, starting from the linear TD(0) update with $\mathbf{x}_t \doteq \mathbf{x}(S_t)$ and $\mathbf{x}(\text{terminal}) = \mathbf{0}$, we require that the updates cancel out over all the data:
+\[
+\sum_t\bigl(R_{t+1} + \gamma\mathbf{x}_{t+1}^\top\mathbf{w} - \mathbf{x}_t^\top\mathbf{w}\bigr)\mathbf{x}_t = \mathbf{0}
+\]
+\[
+\Longrightarrow\quad
+\underbrace{\sum_t\mathbf{x}_t(\mathbf{x}_t - \gamma\mathbf{x}_{t+1})^\top}_{\mathbf{A}}\,\mathbf{w} = \underbrace{\sum_t\mathbf{x}_tR_{t+1}}_{\mathbf{b}}
+\quad\Longrightarrow\quad
+\mathbf{w} = \mathbf{A}^{-1}\mathbf{b}
+\]
+LSTD does not minimise a squared error (the target depends on $\mathbf{w}$): it finds the \textbf{TD fixed point}, the same as semi-gradient TD, but using the data much more efficiently. LSTD($\lambda$) follows in the same way from the backward-view update $\alpha\,\delta_t\mathbf{E}_t$; with linear features the trace does not depend on $\mathbf{w}$, so it can still be solved in closed form.
+\begin{align*}
+\textbf{LSMC:} \quad & \mathbf{w} = \Bigl(\sum_{t}\mathbf{x}(S_t)\mathbf{x}(S_t)^\top\Bigr)^{-1}\sum_{t}\mathbf{x}(S_t)\,G_t \\
+\textbf{LSTD:} \quad & \mathbf{w} = \Bigl(\sum_{t}\mathbf{x}(S_t)\bigl(\mathbf{x}(S_t) - \gamma\mathbf{x}(S_{t+1})\bigr)^\top\Bigr)^{-1}\sum_{t}\mathbf{x}(S_t)\,R_{t+1} \\
+\textbf{LSTD($\lambda$):} \quad & \mathbf{w} = \Bigl(\sum_{t}\mathbf{E}_t\bigl(\mathbf{x}(S_t) - \gamma\mathbf{x}(S_{t+1})\bigr)^\top\Bigr)^{-1}\sum_{t}\mathbf{E}_t\,R_{t+1}
+\end{align*}
+For $\lambda = 0$ LSTD($\lambda$) is LSTD, for $\lambda = 1$ it gives the LSMC solution.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Algorithm} & \textbf{Tabular} & \textbf{Linear features} & \textbf{Non-linear} \\
+\midrule
+\multicolumn{4}{l}{\textit{On-policy prediction}} \\
+\quad MC (gradient) & converges & converges & converges \\
+\quad LSMC & converges & converges & not applicable \\
+\quad TD (semi-gradient) & converges & converges & can diverge \\
+\quad LSTD & converges & converges & not applicable \\
+\midrule
+\multicolumn{4}{l}{\textit{Off-policy prediction}} \\
+\quad MC (gradient) & converges & converges & converges \\
+\quad LSMC & converges & converges & not applicable \\
+\quad TD (semi-gradient) & converges & \textbf{can diverge} & can diverge \\
+\quad LSTD & converges & \textbf{converges} & not applicable \\
+\bottomrule
+\end{tabular}
+\caption{Convergence of prediction algorithms, incremental vs least squares \opt. \emph{Not applicable}: least-squares methods need linear features. \emph{Can diverge}: no convergence guarantee. In bold, the difference that matters: off-policy with linear features semi-gradient TD can diverge, LSTD converges.}
+\label{tab:batch_convergence}
+\end{table}
+
+\subsection{Least-Squares Policy Iteration (LSPI)}
+LSPI is policy iteration with least-squares evaluation of $q_\pi$ on all the data, followed by greedy improvement, repeated on the \emph{same} data. Since the data come from older policies the evaluation is off-policy, and the target uses the action of the policy being evaluated (\textbf{LSTDQ}):
+\[
+\mathbf{w} = \Bigl(\sum_{t}\mathbf{x}(S_t,A_t)\bigl(\mathbf{x}(S_t,A_t) - \gamma\mathbf{x}(S_{t+1},\pi(S_{t+1}))\bigr)^\top\Bigr)^{-1}\sum_{t}\mathbf{x}(S_t,A_t)\,R_{t+1}
+\]
+
+\begin{algobox}{Least-Squares Policy Iteration (LSPI)}
+\raggedright
+Input: experience $\mathcal{D}$ of transitions $(S_t, A_t, R_{t+1}, S_{t+1})$, initial policy $\pi_0$\\
+$\pi' \leftarrow \pi_0$
+
+\medskip
+Repeat:\\
+\hspace*{1.5em}$\pi \leftarrow \pi'$\\
+\hspace*{1.5em}$\mathbf{w} \leftarrow \text{LSTDQ}(\pi,\mathcal{D})$\\
+\hspace*{1.5em}For all $s$: $\pi'(s) \leftarrow \argmax_a\hat{q}(s,a,\mathbf{w})$\\
+until $\pi' \approx \pi$\\
+Return $\pi$
+\end{algobox}
+With linear features LSPI chatters around the near-optimal value function, as SARSA.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter8/chain_walk_lspi.png}
+    \caption{LSPI on the chain walk (Lagoudakis \& Parr, 2003): the values are underestimated, yet the policy becomes optimal after a few iterations, because control only needs the right ranking of the actions.}
+    \label{fig:chain_walk_lspi}
+\end{figure}
+
+\subsection{SGD with experience replay}
+Along a trajectory consecutive states are close to each other: the samples are not i.i.d.\ as SGD assumes, so $\mathbf{w}$ keeps being pushed in the same direction and forgets the states seen long ago (Figure~\ref{fig:correlated_samples}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/chapter8/correlated_samples.png}
+    \caption{Same samples and same number of updates: SGD with the samples in the order of the trajectory vs in random order.}
+    \label{fig:correlated_samples}
+\end{figure}
+
+\textbf{Experience replay}: store the experience $\mathcal{D}$ and repeatedly sample a pair $\langle s, v^\pi\rangle \sim \mathcal{D}$ and apply
+\[
+\Delta\mathbf{w} = \alpha\bigl(v^\pi - \hat{v}(s,\mathbf{w})\bigr)\nabla_\mathbf{w}\hat{v}(s,\mathbf{w})
+\]
+Random sampling breaks the correlation between consecutive states, and every sample is used many times. \optbegin It converges to the least-squares solution $\mathbf{w}^\pi = \operatorname*{arg\,min}_\mathbf{w} LS(\mathbf{w})$. \optend

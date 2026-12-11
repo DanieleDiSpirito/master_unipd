@@ -1,0 +1,350 @@
+% !TEX root = ../main.tex
+\chapter{Introduction to Deep RL: DQN}
+With linear VFA, $\hat{v}(s,\mathbf{w}) = \mathbf{x}(s)^\top\mathbf{w}$, any non-linearity must come from features designed by hand, while value functions are often strongly non-linear. A neural network learns \textbf{non-linear functions and the features at the same time}, also from raw inputs (e.g.\ pixels). The price is that it needs much more data and updates, and samples as \textbf{uncorrelated} as possible (SGD assumes i.i.d.\ data, an agent produces correlated sequences): for this reason it is combined with a batch method, experience replay.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={draw, thick, rounded corners=2pt, minimum height=0.9cm, align=center, font=\small},
+    arr/.style={-{Latex[length=2.5mm]}, thick}
+]
+\node[font=\bfseries\small, anchor=west] at (-0.6,1.1) {Machine Learning};
+\node[blk] (i1) at (0,0) {Input};
+\node[blk, fill=gray!20] (f1) at (2.6,0) {Feature extraction\\(by hand)};
+\node[blk] (c1) at (5.6,0) {Classification};
+\node[blk] (o1) at (8,0) {Output};
+\draw[arr] (i1) -- (f1); \draw[arr] (f1) -- (c1); \draw[arr] (c1) -- (o1);
+\node[font=\bfseries\small, anchor=west] at (-0.6,-1.1) {Deep Learning};
+\node[blk] (i2) at (0,-2.2) {Input};
+\node[blk, fill=cyan!15, minimum width=4.6cm] (f2) at (4.1,-2.2) {Feature extraction + Classification\\(learned)};
+\node[blk] (o2) at (8,-2.2) {Output};
+\draw[arr] (i2) -- (f2); \draw[arr] (f2) -- (o2);
+\end{tikzpicture}
+\caption{In classic machine learning the features are designed by hand; in deep learning they are learned together with the mapping to the output.}
+\label{fig:ml_vs_dl}
+\end{figure}
+
+\section{Deep learning basics}
+\subsection{The neuron}
+A neuron (perceptron) is a \textbf{linear combination} of the inputs plus a bias, followed by a \textbf{non-linear activation} $g$:
+\[
+\hat{y} = g\Bigl(w_0 + \sum_{j=1}^{m}x_j w_j\Bigr) = g\bigl(w_0 + \mathbf{x}^\top\mathbf{w}\bigr)
+\]
+Without $g$ this is exactly linear VFA. The activations make the network non-linear (a stack of linear layers is still linear); in practice \textbf{ReLU} is used, since it is cheap and does not saturate for $z > 0$, while sigmoid and tanh flatten out and give tiny gradients.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/chapter9/activation_functions.png}
+    \caption{Activation functions: sigmoid $\sigma(z) = 1/(1+e^{-z})$, $\tanh(z)$ and ReLU $\max(0,z)$.}
+    \label{fig:activations}
+\end{figure}
+
+\subsection{From neuron to network}
+Neurons are organized in \textbf{layers}; in a fully connected network every input is connected to every neuron. With one hidden layer:
+\[
+\mathbf{h} = g\bigl(W^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\bigr), \qquad \hat{\mathbf{y}} = W^{(2)}\mathbf{h} + \mathbf{b}^{(2)}
+\]
+By the \textbf{universal approximation} theorem one hidden layer with enough neurons can approximate any continuous function, but it may need exponentially many neurons; \textbf{deep} networks (layer $k$ uses the outputs of layer $k-1$) are more efficient. Each layer builds on the previous one (edges $\to$ parts $\to$ objects); for VFA the last hidden layer is the feature vector $\boldsymbol{\phi}(s;\boldsymbol{\theta})$, learned instead of designed.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/chapter9/feature_hierarchy.png}
+    \caption{Hierarchy of features learned by a deep network: low, mid and high level (H.\ Lee et al., 2009).}
+    \label{fig:feature_hierarchy}
+\end{figure}
+
+\subsection{Training}
+We minimise a loss over the training examples, e.g.\ the mean squared error for regression (as $\overline{\mathrm{VE}}$, where in RL the ``labels'' are the targets) or the cross-entropy for classification:
+\[
+L(\mathbf{w}) = \frac{1}{N}\sum_{i=1}^{N}\ell\bigl(f(x_i;\mathbf{w}),\,y_i\bigr), \qquad \mathbf{w} \leftarrow \mathbf{w} - \eta\,\nabla_\mathbf{w}L(\mathbf{w})
+\]
+With a network the loss is \textbf{not convex}: there are local minima and flat regions, and no guarantee of reaching the global optimum.
+
+The gradient is computed with \textbf{backpropagation}, i.e.\ the chain rule: a \emph{forward pass} computes and stores the intermediate values, a \emph{backward pass} multiplies the local derivatives from the loss back to each weight. For $z_1 = g(w_1x)$, $\hat{y} = w_2z_1$, $L = \frac{1}{2}(\hat{y}-y)^2$:
+\[
+\frac{\partial L}{\partial w_2} = (\hat{y}-y)\,z_1, \qquad
+\frac{\partial L}{\partial w_1} = (\hat{y}-y)\,w_2\,g'(w_1x)\,x
+\]
+This is done automatically by automatic differentiation (PyTorch, TensorFlow).
+
+\begin{algobox}{Mini-batch stochastic gradient descent}
+\raggedright
+Initialize the weights $\mathbf{w}$ randomly
+
+\medskip
+Loop until convergence:\\
+\hspace*{1.5em}Sample a mini-batch of $B$ data points $(x_i, y_i)$\\
+\hspace*{1.5em}Compute the gradient by backpropagation: $\mathbf{g} = \dfrac{1}{B}\displaystyle\sum_{i=1}^{B}\nabla_\mathbf{w}\,\ell\bigl(f(x_i;\mathbf{w}),\,y_i\bigr)$\\
+\hspace*{1.5em}Update the weights: $\mathbf{w} \leftarrow \mathbf{w} - \eta\,\mathbf{g}$
+\end{algobox}
+A mini-batch ($B \approx 32$--$256$) is a compromise between the exact but expensive full gradient and the cheap but noisy single-sample gradient, and it is computed in parallel on GPUs. Variants adapt the step size (momentum, RMSProp, Adam).
+
+\section{Experience replay}
+SGD works because a mini-batch is a small random sample of all the data, so on average its gradient is the true one. Consecutive samples of a trajectory come from one region of the state space: their gradient is biased towards that region, $\mathbf{w}$ zig-zags and forgets the rest.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/chapter9/minibatch_uncorrelated.png}
+    \caption{A mini-batch of consecutive samples (black) comes from one region of the trajectory, a random one (fuchsia) from everywhere; the gradients of random mini-batches are spread around the true gradient (green), those of consecutive ones are not (grey).}
+    \label{fig:minibatch_uncorrelated}
+\end{figure}
+
+With \textbf{experience replay} the transitions are stored in a memory $\mathcal{D}$ and the updates are made on samples drawn at random from it: the correlations are broken and every sample is used many times.
+
+The transitions in the memory were collected by \textbf{older policies}, so learning from them is \textbf{off-policy}. Correcting with importance sampling is impractical (we would need $b(A\mid S)$ for every transition, and products of ratios have a huge variance), but \textbf{one-step Q-learning does not need it}: $A$ is given and the target uses the max instead of the next action of the data, so it does not depend on who collected them. Multi-step targets would need the correction, which in practice is often ignored for small $n$.
+
+\section{Convolutional networks}
+An image is a matrix of numbers (three for a colour image); an Atari state in DQN is made of 4 frames of $84\times84$ pixels. A fully connected layer of 512 units on $84\times84\times4 = 28{,}224$ inputs would have about 14.5 million weights, and flattening the image throws away which pixels are neighbours.
+
+A \textbf{convolution} slides a small filter over the image, computing at each position the element-wise product and sum: the same weights are used everywhere (\textbf{weight sharing}) and each output looks only at a local patch. Stride and padding control the size of the output. Each filter produces a \textbf{feature map}, showing where its pattern appears; in a CNN the filters are learned by backpropagation.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.5]
+\fill[yellow!40] (0,2) rectangle (3,5);
+\draw[step=1, thick] (0,0) grid (5,5);
+\foreach \r in {0,...,4}{
+  \foreach \c/\v in {0/1,1/1,2/1,3/0,4/0}
+    \node[font=\small] at (\c+0.5,4.5-\r) {\v};
+}
+\node[font=\small] at (2.5,5.6) {input};
+\node at (6,2.5) {$\ast$};
+\begin{scope}[shift={(7,1)}]
+\fill[cyan!12] (0,0) rectangle (3,3);
+\draw[step=1, thick] (0,0) grid (3,3);
+\foreach \r in {0,1,2}{
+  \foreach \c/\v in {0/1,1/0,2/-1}
+    \node[font=\small] at (\c+0.5,2.5-\r) {$\v$};
+}
+\node[font=\small] at (1.5,3.6) {filter};
+\end{scope}
+\node at (11,2.5) {$=$};
+\begin{scope}[shift={(12,1)}]
+\fill[yellow!40] (0,2) rectangle (1,3);
+\draw[step=1, thick] (0,0) grid (3,3);
+\foreach \r in {0,1,2}{
+  \foreach \c/\v in {0/0,1/3,2/3}
+    \node[font=\small] at (\c+0.5,2.5-\r) {\v};
+}
+\node[font=\small] at (1.5,3.6) {feature map};
+\end{scope}
+\end{tikzpicture}
+\caption{Convolution of an input with a $3\times3$ filter (a vertical-edge detector): the highlighted window produces the highlighted output.}
+\label{fig:convolution}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/chapter9/feature_maps.png}
+    \caption{Feature maps of two filters on the same image: vertical and horizontal edges.}
+    \label{fig:feature_maps}
+\end{figure}
+
+A \textbf{CNN} alternates convolution + ReLU and \textbf{pooling} (keep the largest value of each small window, giving smaller maps), followed by fully connected layers: the first part extracts the features, the last one makes the prediction. It is trained end to end with backpropagation and SGD.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    arr/.style={-{Latex[length=2mm]}, thick},
+    lab/.style={font=\scriptsize, align=center}
+]
+\draw[thick, fill=gray!10] (0,0) rectangle (1.4,1.6);
+\node[lab] at (0.7,-0.4) {input\\image};
+\foreach \k in {3,2,1,0} \draw[thick, cyan!60!black, fill=cyan!10] (2.2+0.08*\k,0.0+0.08*\k) rectangle (3.4+0.08*\k,1.4+0.08*\k);
+\node[lab] at (2.9,-0.4) {conv +\\ReLU};
+\foreach \k in {3,2,1,0} \draw[thick, cyan!60!black, fill=cyan!10] (4.2+0.07*\k,0.2+0.07*\k) rectangle (5.0+0.07*\k,1.1+0.07*\k);
+\node[lab] at (4.7,-0.4) {pooling};
+\foreach \k in {4,3,2,1,0} \draw[thick, cyan!60!black, fill=cyan!10] (5.8+0.06*\k,0.2+0.06*\k) rectangle (6.6+0.06*\k,1.1+0.06*\k);
+\node[lab] at (6.3,-0.4) {conv +\\ReLU};
+\foreach \k in {4,3,2,1,0} \draw[thick, cyan!60!black, fill=cyan!10] (7.4+0.05*\k,0.35+0.05*\k) rectangle (7.95+0.05*\k,0.95+0.05*\k);
+\node[lab] at (7.75,-0.4) {pooling};
+\draw[thick, cyan!60!black, fill=cyan!10] (9.0,-0.1) rectangle (9.35,1.7);
+\node[lab] at (9.2,-0.5) {fully\\connected};
+\draw[thick, green!50!black, fill=green!10] (10.5,0.3) rectangle (10.85,1.3);
+\node[lab] at (10.7,-0.4) {output};
+\draw[arr] (1.5,0.8) -- (2.1,0.8);
+\draw[arr] (3.75,0.8) -- (4.15,0.8);
+\draw[arr] (5.3,0.8) -- (5.75,0.8);
+\draw[arr] (6.95,0.8) -- (7.35,0.8);
+\draw[arr] (8.25,0.8) -- (8.95,0.8);
+\draw[arr] (9.45,0.8) -- (10.4,0.8);
+\draw[thick, cyan!60!black] (2.2,2.2) -- (8.3,2.2);
+\node[font=\scriptsize\bfseries, cyan!50!black] at (5.25,2.5) {feature extraction (learned)};
+\draw[thick, green!50!black] (8.9,2.2) -- (10.9,2.2);
+\node[font=\scriptsize\bfseries, green!40!black] at (9.9,2.5) {prediction};
+\end{tikzpicture}
+\caption{A convolutional neural network.}
+\label{fig:cnn}
+\end{figure}
+
+\section{Deep RL}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter9/deep_rl_timeline.png}
+    \caption{\opt Deep RL from TD-Gammon to today (history, context only): value-based methods (DQN and its family), policy gradient / actor-critic methods, networks + tree search.}
+    \label{fig:deep_rl_timeline}
+\end{figure}
+
+In a deep VFA the last layer is the linear VFA of the previous chapter, while the features $\boldsymbol{\phi}(s;\boldsymbol{\theta})$ are learned too, with the same (semi-)gradient update propagated back through all the layers:
+\[
+\hat{v}(s,\mathbf{w}) = \mathbf{u}^\top\boldsymbol{\phi}(s;\boldsymbol{\theta}), \qquad \mathbf{w} = (\boldsymbol{\theta},\mathbf{u})
+\]
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, thick, minimum width=1.6cm, minimum height=1.4cm},
+    arr/.style={-{Latex[length=2mm]}, thick}
+]
+\foreach \cx/\lab in {0/a, 3.4/b, 7.2/c}{
+  \node[box] (B\lab) at (\cx,0) {};
+  \draw[thick] (\cx-0.75,-0.1) .. controls (\cx-0.4,0.6) and (\cx-0.15,0.4) .. (\cx,0.0)
+               .. controls (\cx+0.15,-0.3) and (\cx+0.4,0.7) .. (\cx+0.75,0.15);
+  \node[font=\small] at (\cx,-0.45) {$\mathbf{w}$};
+}
+\draw[arr] (0,-1.5) node[below] {$s$} -- (Ba.south);
+\draw[arr] (Ba.north) -- (0,1.4) node[above] {$\hat{v}(s,\mathbf{w})$};
+\draw[arr] (3.1,-1.5) node[below] {$s$} -- (3.1,-0.7);
+\draw[arr] (3.7,-1.5) node[below] {$a$} -- (3.7,-0.7);
+\draw[arr] (Bb.north) -- (3.4,1.4) node[above] {$\hat{q}(s,a,\mathbf{w})$};
+\draw[arr] (7.2,-1.5) node[below] {$s$} -- (Bc.south);
+\draw[arr] (6.7,0.7) -- (6.7,1.4);
+\draw[arr] (7.2,0.7) -- (7.2,1.4);
+\draw[arr] (7.7,0.7) -- (7.7,1.4);
+\node[above] at (7.2,1.4) {$\hat{q}(s,a_1,\mathbf{w}),\dots,\hat{q}(s,a_m,\mathbf{w})$};
+\end{tikzpicture}
+\caption{Three ways to use a network: $\hat{v}(s,\mathbf{w})$; $\hat{q}(s,a,\mathbf{w})$ with the action as an input; one output per action.}
+\label{fig:which_outputs}
+\end{figure}
+
+For control we need $\hat{q}(s,a)$ for every action (for the max in the Q-learning target and for $\varepsilon$-greedy). With the action as an input one forward pass per action is needed; with \textbf{one output per action} a single forward pass gives the whole row $\hat{q}(s,\cdot)$, as the row $Q(s,\cdot)$ of a table. It is the same idea as the linear case, $\hat{q}(s,a,\mathbf{w}) = \boldsymbol{\phi}(s;\boldsymbol{\theta})^\top\mathbf{u}_a$: shared features of the state and one weight vector per action. Besides less computation, what is learned about a state is reused by every action. It works when the actions are few and discrete; continuous actions require policy gradient methods.
+
+\section{Deep Q-Network (DQN)}
+Q-learning with a deep network contains all three elements of the deadly triad (function approximation, bootstrapping, off-policy). Moreover consecutive samples are correlated, and the target $r + \gamma\max_{a'}\hat{q}(s',a',\mathbf{w})$ changes every time $\mathbf{w}$ changes (a \textbf{moving target}). DQN (Mnih et al., 2015) uses two fixes:
+\begin{itemize}
+    \item \textbf{experience replay:} the transitions are stored and the network is trained on random mini-batches (decorrelated data, each sample reused many times);
+    \item \textbf{fixed Q-targets:} the targets are computed with an old copy of the weights, $\mathbf{w}^-$, updated only every $C$ steps, so the target stays still for a while.
+\end{itemize}
+The loss minimised (with RMSProp) on mini-batches sampled from the replay memory is
+\[
+L(\mathbf{w}) = \E_{(s,a,r,s')\sim\mathcal{D}}\Bigl[\bigl(r + \gamma\max_{a'}\hat{q}(s',a',\mathbf{w}^-) - \hat{q}(s,a,\mathbf{w})\bigr)^2\Bigr]
+\]
+and every $C$ steps $\mathbf{w}^- \leftarrow \mathbf{w}$.
+
+DQN is built on Q-learning because it is off-policy: its target only needs $(S,A,R,S')$, not the action the old policy took next, while the SARSA target would use $A'$ chosen by the old policy and so evaluate the old policy. The deadly triad is kept under control in practice by replay and the target network, without guarantees.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/chapter9/fixed_targets.png}
+    \caption{Fixed targets on a toy problem: without target network the label moves at every update and the prediction chases it (left); with a target network copied every $C$ updates each phase is plain regression (right).}
+    \label{fig:fixed_targets}
+\end{figure}
+
+\begin{algobox}{Deep Q-learning with experience replay (DQN), simplified}
+\raggedright
+Initialize the replay memory $\mathcal{D}$ (capacity $N$)\\
+Initialize $\hat{q}$ with random weights $\mathbf{w}$; target weights $\mathbf{w}^- \leftarrow \mathbf{w}$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize $S$\\
+\hspace*{1.5em}Loop for each step of episode:\\
+\hspace*{3em}Choose $A$ $\varepsilon$-greedy according to $\hat{q}(S,\cdot,\mathbf{w})$\\
+\hspace*{3em}Take action $A$, observe $R, S'$; \; store $(S,A,R,S')$ in $\mathcal{D}$\\
+\hspace*{3em}Sample a random mini-batch of $B$ transitions $(s_j,a_j,r_j,s'_j)$ from $\mathcal{D}$\\
+\hspace*{3em}For each $j=1,\dots,B$:\\
+\hspace*{4.5em}$y_j \leftarrow r_j$ if $s'_j$ is terminal, otherwise $y_j \leftarrow r_j + \gamma\max_{a'}\hat{q}(s'_j,a',\mathbf{w}^-)$\\
+\hspace*{3em}One gradient step on $\frac{1}{B}\sum_{j=1}^{B}\bigl(y_j - \hat{q}(s_j,a_j,\mathbf{w})\bigr)^2$ with respect to $\mathbf{w}$\\
+\hspace*{3em}Every $C$ steps (= $C$ gradient steps, one per step): $\mathbf{w}^- \leftarrow \mathbf{w}$\\
+\hspace*{3em}$S \leftarrow S'$\\
+\hspace*{1.5em}until $S$ is terminal
+\end{algobox}
+
+\subsection{DQN in Atari}
+The agent sees only the screen and the score. Each frame is converted to grey levels and resized to $84\times84$; the state is the stack of the last 4 frames, which makes it (almost) Markov, since a single frame does not show where objects are moving. The agent chooses an action every 4 frames (frame skipping). The reward is the change of score clipped to $[-1,1]$, $\varepsilon$ is annealed from 1 to 0.1, and the same network and hyperparameters are used for all 49 games.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/chapter9/dqn_architecture.png}
+    \caption{The DQN architecture: three convolutional layers and a fully connected layer form the learned feature extractor $\boldsymbol{\phi}(s;\boldsymbol{\theta})$, the linear head has one output $\hat{q}(s,a)$ per action (up to 18). ReLU after each layer.}
+    \label{fig:dqn_architecture}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.55\textwidth]{figures/chapter9/dqn_atari_results.png}
+    \caption{DQN results on Atari, as a percentage of the score of a professional human tester, compared with the best linear learner (Mnih et al., 2015).}
+    \label{fig:dqn_atari_results}
+\end{figure}
+DQN was better than the previous methods in 43 of 49 games and reached at least 75\% of the human score in 29; it is weak where rewards are rare and far away (e.g.\ Montezuma's Revenge), where exploration is still hard. In the ablation of Table~\ref{tab:dqn_ablation}, removing replay makes the scores collapse: experience replay matters most, the fixed targets add a further gain.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Game} & \textbf{Replay + fixed Q} & \textbf{Replay only} & \textbf{Fixed Q only} & \textbf{Neither} \\
+\midrule
+Breakout & 316.8 & 240.7 & 10.2 & 3.2 \\
+Enduro & 1006.3 & 831.3 & 141.9 & 29.1 \\
+River Raid & 7446.6 & 4102.8 & 2867.7 & 1453.0 \\
+Seaquest & 2894.4 & 822.6 & 1003.0 & 275.8 \\
+Space Invaders & 1088.9 & 826.3 & 373.2 & 302.0 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation of the two DQN tricks (Mnih et al., 2015).}
+\label{tab:dqn_ablation}
+\end{table}
+
+\subsection{Improving DQN \optbegin}
+\paragraph{Double DQN.} The max over noisy estimates is biased upwards (maximization bias). As in Double Q-learning, Double DQN selects the action with the online network and evaluates it with the target network:
+\begin{align*}
+\text{DQN:} \qquad & y = R + \gamma\max_{a'}\hat{q}(S',a',\mathbf{w}^-) \\
+\text{Double DQN:} \qquad & y = R + \gamma\,\hat{q}\bigl(S',\,\argmax_{a'}\hat{q}(S',a',\mathbf{w}),\,\mathbf{w}^-\bigr)
+\end{align*}
+
+\paragraph{Rainbow} (Hessel et al., 2018) combines six improvements; in its ablation prioritized replay and multi-step targets mattered most.
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{p{3cm}p{9cm}}
+\toprule
+\textbf{Improvement} & \textbf{Idea} \\
+\midrule
+Double DQN & select with $\mathbf{w}$, evaluate with $\mathbf{w}^-$ \\
+Prioritized replay & replay more often the transitions with a large TD error \\
+Dueling network & $\hat{q}(s,a) = \hat{v}(s) + \hat{A}(s,a)$ (value + advantage) \\
+Multi-step targets & $n$-step returns instead of one-step targets \\
+Distributional RL & learn the distribution of the return, not only its mean \\
+Noisy nets & explore with noise in the weights instead of $\varepsilon$-greedy \\
+\bottomrule
+\end{tabular}
+\caption{The six improvements combined in Rainbow.}
+\label{tab:rainbow}
+\end{table}
+\optendline
+
+\section{Nothing new, just bigger}
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{p{6cm}p{7cm}}
+\toprule
+\textbf{What we have seen} & \textbf{In DQN} \\
+\midrule
+linear VFA, $\hat{q}(s,a,\mathbf{w}) = \mathbf{w}^\top\mathbf{x}(s,a)$ & a convolutional network, one output per action \\
+features designed by hand (tile coding) & features $\boldsymbol{\phi}(s;\boldsymbol{\theta})$ learned from the pixels \\
+Q-learning target & Q-learning target with frozen weights $\mathbf{w}^-$ \\
+batch methods, experience replay & replay memory and random mini-batches \\
+$\varepsilon$-greedy exploration & $\varepsilon$-greedy, $\varepsilon$ annealed from 1 to 0.1 \\
+\bottomrule
+\end{tabular}
+\caption{Every ingredient of DQN comes from the previous chapters.}
+\label{tab:dqn_nothing_new}
+\end{table}
+DQN = Q-learning + learned features + experience replay + fixed targets.
+
+\noindent\optbegin Most of the later successes of deep RL (AlphaGo, AlphaStar, RL from human feedback for language models) use instead policy-gradient and actor-critic methods, or tree search. \optend

@@ -2,7 +2,7 @@
 \usepackage[T1]{fontenc}
 \usepackage[english]{babel}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{graphicx}
+\usepackage{graphicx,hyperref,cleveref}
 \usepackage{algorithm,algpseudocode}
 \usepackage{caption}
 \usepackage[most]{tcolorbox}
@@ -10,8 +10,12 @@
 
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta, positioning}
-\usepackage{stmaryrd}   % for the \mapsfrom arrow
+\usepackage{stmaryrd}   % per la freccia \mapsfrom
 \usepackage{subcaption}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{colortbl}
 
 \newtcolorbox[auto counter, number within=chapter]{esempio}[1]{
   enhanced, breakable,
@@ -23,7 +27,7 @@
   coltitle=blue!55!black,
   colbacktitle=blue!10,
   fonttitle=\bfseries,
-  title={Example~\thetcbcounter: #1},
+  title={Esempio~\thetcbcounter: #1},
   before skip=1em, after skip=1em
 }
 
@@ -70,24 +74,48 @@
 }
 
 \usepackage{booktabs}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{colortbl}
+\usepackage{array}
 
-\setcounter{secnumdepth}{3}   % number down to subsubsection
-\setcounter{tocdepth}{3}      % and show it in the table of contents
+% ---------- optional material (not for the exam) ----------
+% \opt        : the whole object is optional (algobox title, figure/table caption)
+% \optbegin   : start of an optional region (in a heading or in the text) ...
+% \optend     : ... end of the region, inline;  \optendline: end of the region on its own line
+% optblock    : a block of paragraphs that is optional (no floats or algoboxes inside)
+\definecolor{optcolor}{RGB}{200,90,0}
+\setlength{\emergencystretch}{1.5em}  % lets TeX break lines with the (unbreakable) tags
+\newcommand{\opttag}[1]{{\normalfont\sffamily\bfseries\footnotesize\fcolorbox{optcolor}{optcolor!12}{\textcolor{optcolor}{#1}}}}
+\DeclareRobustCommand{\opt}{\texorpdfstring{\nobreak\hspace{0.4em}\opttag{OPTIONAL}}{ (optional)}}
+\DeclareRobustCommand{\optbegin}{\texorpdfstring{\hspace{0.4em}\opttag{OPTIONAL\,$\blacktriangleright$}\hspace{0.3em}}{ (optional)}}
+% end of paragraph: right-aligned on the last line, or on a new line if it does not fit
+\DeclareRobustCommand{\optend}{\unskip\nobreak\hfil\penalty50\hskip0.5em\hbox{}\nobreak\hfil\opttag{$\blacktriangleleft$\,END OPTIONAL}}
+% in the middle of a sentence
+\DeclareRobustCommand{\optendinline}{\unskip\hspace{0.3em}\opttag{$\blacktriangleleft$\,END OPTIONAL}}
+\newcommand{\optendline}{\par\nobreak\smallskip\noindent\hfill\opttag{$\blacktriangleleft$\,END OPTIONAL}\par\medskip}
+\newtcolorbox{optblock}[1][]{
+  enhanced, breakable,
+  colback=optcolor!5,
+  boxrule=0pt, frame hidden,
+  borderline west={3pt}{0pt}{optcolor},
+  sharp corners,
+  left=6pt, top=12pt, bottom=12pt,
+  before skip=0.8em, after skip=0.8em,
+  overlay unbroken={\node[anchor=north east, inner sep=3pt, font=\sffamily\bfseries\scriptsize, text=optcolor] at (frame.north east) {OPTIONAL\ifx\relax#1\relax\else\ -- #1\fi\,$\blacktriangleright$};
+                    \node[anchor=south east, inner sep=3pt, font=\sffamily\bfseries\scriptsize, text=optcolor] at (frame.south east) {$\blacktriangleleft$\,END OPTIONAL};},
+  overlay first={\node[anchor=north east, inner sep=3pt, font=\sffamily\bfseries\scriptsize, text=optcolor] at (frame.north east) {OPTIONAL\ifx\relax#1\relax\else\ -- #1\fi\,$\blacktriangleright$};},
+  overlay last={\node[anchor=south east, inner sep=3pt, font=\sffamily\bfseries\scriptsize, text=optcolor] at (frame.south east) {$\blacktriangleleft$\,END OPTIONAL};}
+}
+
+\setcounter{secnumdepth}{3}   % numera fino alla subsubsection
+\setcounter{tocdepth}{3}      % la mostra nell'indice
 
 \newtheorem{theorem}{Theorem}[chapter]
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{lemma}[theorem]{Lemma}
 
-% Handy RL macros
+% Macro comode per RL
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\R}{\mathbb{R}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \newcommand{\pol}{\pi}
 \newcommand{\Q}{Q^{\pi}}
 
-% hyperref and cleveref must be loaded last
-\usepackage{hyperref}
-\usepackage{cleveref}

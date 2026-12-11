@@ -1,0 +1,787 @@
+% !TEX root = ../main.tex
+\chapter{Summary of Part II: Approximate Methods and Deep RL}
+\chaptermark{Summary of Part II}
+\label{ch:summary-part2}
+This chapter collects, in tables, the methods of the second part (from $n$-step bootstrapping to continuous actions), as Chapter~\ref{ch:summary-part1} does for the tabular methods. Tags \opt\ follow the chapters: what is optional there is optional here.
+
+\section{Which Method to Use?}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    >={Stealth[length=2.4mm]},
+    q/.style={draw, thick, rounded corners, fill=gray!10, align=center, font=\footnotesize, inner sep=4pt},
+    m/.style={draw, thick, fill=blue!6, align=center, font=\footnotesize, inner sep=4pt, text width=3.0cm},
+    lab/.style={font=\footnotesize\itshape}
+]
+  \node[q] (small) at (0,0) {Is the state space small enough for a table?};
+  \node[m, anchor=north] (tab) at (-5.0,-1.2) {\textbf{Tabular} (Part I)\\$n$-step TD and SARSA\\TD($\lambda$), SARSA($\lambda$)\\(eligibility traces)};
+  \node[q] (fa) at (2.6,-1.6) {Function approximation:\\learn a value or a policy?};
+  \draw[->, thick] (small) -- node[lab, above left] {yes} (tab.north);
+  \draw[->, thick] (small) -- node[lab, above right] {no} (fa);
+
+  \node[m, anchor=north] (vb) at (-1.4,-3.1) {\textbf{Value-based}\\(discrete actions)\\Linear: gradient MC, semi-gradient TD/TD($\lambda$), SARSA, SARSA($\lambda$), LSTD, LSPI\\Deep: DQN};
+  \node[q] (pb) at (4.4,-3.4) {Policy-based / actor-critic:\\discrete or continuous actions?};
+  \draw[->, thick] (fa) -- node[lab, above left] {value} (vb.north);
+  \draw[->, thick] (fa) -- node[lab, right] {policy} (pb);
+
+  \node[m, anchor=north] (disc) at (2.2,-4.6) {\textbf{Discrete} (softmax)\\REINFORCE (+ baseline)\\actor-critic, QAC\\A2C, PPO};
+  \node[m, anchor=north] (cont) at (6.0,-4.6) {\textbf{Continuous} (Gaussian)\\Gaussian actor-critic\\Gaussian A2C/PPO\\Deterministic: DDPG, TD3\\SAC};
+  \draw[->, thick] (pb) -- node[lab, left] {discrete} (disc.north);
+  \draw[->, thick] (pb) -- node[lab, right] {continuous} (cont.north);
+\end{tikzpicture}
+\caption{A map of the methods of Part II.}
+\label{fig:method-map-part2}
+\end{figure}
+
+\section{From TD(0) to Monte Carlo: \texorpdfstring{$n$}{n}-step and \texorpdfstring{$\lambda$}{lambda}}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm]
+\draw[{Latex[length=3mm]}-{Latex[length=3mm]}, very thick, gray!70!black] (-0.5,0) -- (12.5,0);
+\foreach \x/\name/\sub in {0.8/TD(0)/{$n = 1$, $\lambda = 0$\\target $R_{t+1}+\gamma V(S_{t+1})$}, 6/{$n$-step / TD($\lambda$)}/{$1 < n < \infty$, $0 < \lambda < 1$\\target $G_{t:t+n}$ or $G^\lambda_t$}, 11.2/Monte Carlo/{$n \ge T-t$, $\lambda = 1$\\target $G_t$}}{
+  \fill[blue!60!black] (\x,0) circle (4pt);
+  \node[font=\small\bfseries] at (\x,0.55) {\name};
+  \node[font=\scriptsize, align=center] at (\x,-0.75) {\sub};
+}
+\node[font=\scriptsize\bfseries, green!40!black, align=center] at (1.6,1.35) {more bootstrapping: some bias,\\low variance, online};
+\node[font=\scriptsize\bfseries, red!70!black, align=center] at (10.4,1.35) {no bootstrapping: no bias,\\high variance, end of episode};
+\end{tikzpicture}
+\caption{$n$ and $\lambda$ interpolate between TD(0) and Monte Carlo; the best value is usually in the middle.}
+\label{fig:n-lambda-spectrum}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Return} & \textbf{Definition} & \textbf{Notes} \\
+\midrule
+$n$-step & $G_{t:t+n} = R_{t+1} + \dots + \gamma^{n-1}R_{t+n} + \gamma^nV(S_{t+n})$ & $=G_t$ if $t+n \ge T$; no update in the first $n-1$ steps; best $\alpha$ smaller for larger $n$ \\
+$n$-step (control) & $G_{t:t+n} = R_{t+1} + \dots + \gamma^{n-1}R_{t+n} + \gamma^nQ(S_{t+n},A_{t+n})$ & $n$-step SARSA \\
+$\lambda$-return & $G^\lambda_t = (1-\lambda)\sum_{n=1}^{\infty}\lambda^{n-1}G_{t:t+n}$ & geometric weights summing to 1 \\
+$\lambda$-return (episodic) & $(1-\lambda)\sum_{n=1}^{T-t-1}\lambda^{n-1}G_{t:t+n} + \lambda^{T-t-1}G_t$ & the tail of the weights goes to $G_t$ \\
+error of $G^\lambda_t$ & $G^\lambda_t - V(S_t) = \sum_{k=0}^{T-t-1}(\gamma\lambda)^k\delta_{t+k}$ & ($V$ fixed) link between forward and backward view \\
+\bottomrule
+\end{tabularx}
+\caption{$n$-step returns and $\lambda$-return.}
+\label{tab:sum-returns}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{Forward view (what)} & \textbf{Backward view (how)} \\
+\midrule
+Update & $V(S_t) \leftarrow V(S_t) + \alpha\bigl[G^\lambda_t - V(S_t)\bigr]$ & $V(s) \leftarrow V(s) + \alpha\,\delta_tE_t(s)$ for all $s$ \\
+Needs & future rewards up to the end of the episode & the TD error $\delta_t$ and one trace per state \\
+When & after the episode (or on stored data) & at every step, online, also incomplete episodes \\
+Equivalence \opt & \multicolumn{2}{>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}{offline: exactly equivalent for every $\lambda$; online: not exactly equivalent for $\lambda>0$ (exact online TD($\lambda$) restores it)} \\
+\bottomrule
+\end{tabularx}
+\caption{Forward and backward views of TD($\lambda$).}
+\label{tab:sum-forward-backward}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Trace} & \textbf{On a visit to $s$} & \textbf{Behaviour} \\
+\midrule
+Accumulating & $E(s) \leftarrow E(s) + 1$ & can grow beyond 1 (frequency + recency) \\
+Dutch \opt & $E(s) \leftarrow (1-\alpha)E(s) + 1$ & increases, but limits the accumulation \\
+Replacing & $E(s) \leftarrow 1$ & never beyond 1 \\
+\bottomrule
+\end{tabularx}
+\caption{Eligibility traces: between visits all of them decay by $\gamma\lambda$, $E_t(s) = \gamma\lambda E_{t-1}(s) + \mathds{1}(S_t = s)$ (accumulating). For SARSA($\lambda$) there is one trace per pair, $E_t(s,a)$; with function approximation one per weight, $\mathbf{E}_t = \gamma\lambda\mathbf{E}_{t-1} + \nabla\hat{v}(S_t,\mathbf{w})$.}
+\label{tab:sum-traces}
+\end{table}
+
+\section{Value Function Approximation}
+\subsection{Targets and convergence}
+All the incremental methods are SGD on $\overline{\mathrm{VE}}(\mathbf{w}) = \sum_s\mu(s)[v_\pi(s) - \hat{v}(s,\mathbf{w})]^2$ with the unknown $v_\pi$ replaced by a target:
+\[
+\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[\textit{Target} - \hat{v}(S_t,\mathbf{w})\bigr]\nabla\hat{v}(S_t,\mathbf{w}) \qquad (\text{linear: } \nabla\hat{v} = \mathbf{x}(S_t);\ \text{one-hot features: tabular})
+\]
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l@{}}
+\toprule
+\textbf{Method} & \textbf{Target (prediction)} & \textbf{Target (control, $\hat{q}$)} & \textbf{Gradient} \\
+\midrule
+MC & $G_t$ (unbiased) & $G_t$ & true gradient \\
+TD(0) & $R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w})$ (biased) & SARSA: $R_{t+1} + \gamma\hat{q}(S_{t+1},A_{t+1},\mathbf{w})$ & semi-gradient \\
+$n$-step TD & $G_{t:t+n}$, bootstrapping from $\hat{v}(S_{t+n},\mathbf{w})$ & $G_{t:t+n}$ with $\hat{q}(S_{t+n},A_{t+n},\mathbf{w})$ & semi-gradient \\
+TD($\lambda$) & forward: $G^\lambda_t$; backward: $\alpha\,\delta_t\mathbf{E}_t$ & forward: $q^\lambda_t$; backward: SARSA($\lambda$) & semi-gradient \\
+Q-learning & -- & $R_{t+1} + \gamma\max_a\hat{q}(S_{t+1},a,\mathbf{w})$ & semi-gradient \\
+\bottomrule
+\end{tabularx}
+\caption{Targets with function approximation. Semi-gradient: the target depends on $\mathbf{w}$, but its gradient is ignored.}
+\label{tab:sum-vfa-targets}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Tabular} & \textbf{Linear features} & \textbf{Non-linear (network)} \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{On-policy prediction}} \\
+MC (gradient) & converges & global optimum & local optimum \\
+TD(0), $n$-step, TD($\lambda$) & converges & converge; TD(0) to the TD fixed point, $\overline{\mathrm{VE}}(\mathbf{w}_{TD}) \le \frac{1}{1-\gamma}\min_\mathbf{w}\overline{\mathrm{VE}}(\mathbf{w})$ & can diverge \\
+LSMC, LSTD \opt & converges & converges & not applicable \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Off-policy prediction} \opt} \\
+TD (semi-gradient) & converges & \textbf{can diverge} (deadly triad) & can diverge \\
+LSTD & converges & \textbf{converges} & not applicable \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Control}} \\
+MC control, SARSA & converges & chatters near $q_*$ & can diverge \\
+Q-learning & converges & can diverge & can diverge \\
+\bottomrule
+\end{tabularx}
+\caption{Convergence with function approximation. LSPI chatters near $q_*$ with linear features, as SARSA. Deadly triad \opt: function approximation + bootstrapping + off-policy training can make the weights diverge.}
+\label{tab:sum-vfa-convergence}
+\end{table}
+
+\subsection{Features and batch methods}
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Design} & \textbf{Active features} & \textbf{Generalization} & \textbf{Notes} \\
+\midrule
+State aggregation & exactly 1 & only inside the group (piecewise constant) & tabular = groups of one state \\
+Coarse coding & several (variable) & to the states sharing an active feature & width $\to$ generalization, density $\to$ accuracy \\
+Tile coding & 1 per tiling & a staircase around the state & $\alpha = \alpha_0/n$, fast \\
+Neural network & learned & learned with the features & needs much more data; no guarantee with bootstrapping \\
+\bottomrule
+\end{tabularx}
+\caption{Feature design: generalization vs discrimination.}
+\label{tab:sum-features}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Method} & \textbf{Solution, $\mathbf{w} = \mathbf{A}^{-1}\mathbf{b}$ (linear features)} \\
+\midrule
+LSMC & $\mathbf{w} = \bigl(\sum_t\mathbf{x}(S_t)\mathbf{x}(S_t)^\top\bigr)^{-1}\sum_t\mathbf{x}(S_t)\,G_t$ \\
+LSTD & $\mathbf{w} = \bigl(\sum_t\mathbf{x}(S_t)(\mathbf{x}(S_t) - \gamma\mathbf{x}(S_{t+1}))^\top\bigr)^{-1}\sum_t\mathbf{x}(S_t)\,R_{t+1}$ \quad (TD fixed point) \\
+LSTD($\lambda$) & $\mathbf{w} = \bigl(\sum_t\mathbf{E}_t(\mathbf{x}(S_t) - \gamma\mathbf{x}(S_{t+1}))^\top\bigr)^{-1}\sum_t\mathbf{E}_t\,R_{t+1}$ \quad ($\lambda=0$: LSTD; $\lambda=1$: LSMC) \\
+LSTDQ (in LSPI) & $\mathbf{w} = \bigl(\sum_t\mathbf{x}(S_t,A_t)(\mathbf{x}(S_t,A_t) - \gamma\mathbf{x}(S_{t+1},\pi(S_{t+1})))^\top\bigr)^{-1}\sum_t\mathbf{x}(S_t,A_t)\,R_{t+1}$ \\
+\bottomrule
+\end{tabularx}
+\caption{Least-squares methods: best fit to all the data, no step size, $O(d^3)$ to solve.}
+\label{tab:sum-least-squares}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Method} & \textbf{When we update} & \textbf{Pros} & \textbf{Cons} \\
+\midrule
+Incremental (TD, SARSA) & every step, then the sample is discarded & $O(d)$ per step, nothing to store & each sample used once; correlated samples \\
+Least squares (LSTD, LSPI) & once the batch is collected & best fit, no step size & $O(d^2)$ memory, $O(d^3)$; linear only \\
+Experience replay (DQN) & every step, on a random mini-batch & samples reused, correlations broken & memory; old data are off-policy \\
+\bottomrule
+\end{tabularx}
+\caption{Incremental vs batch methods.}
+\label{tab:sum-batch}
+\end{table}
+
+\section{Deep Q-Network}
+DQN = Q-learning + learned features + experience replay + fixed targets.
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Problem} & \textbf{Fix in DQN} & \textbf{Comes from} \\
+\midrule
+hand-designed features & CNN learns $\boldsymbol{\phi}(s;\boldsymbol{\theta})$ from the pixels & linear VFA with learned features \\
+max over actions at every step & one output per action: one forward pass gives $\hat{q}(s,\cdot)$ & a row $Q(s,\cdot)$ of the table \\
+correlated samples (SGD wants i.i.d.) & experience replay, random mini-batches & batch methods \\
+moving target & fixed Q-targets $\mathbf{w}^-$, copied every $C$ steps & -- \\
+replayed data come from old policies & one-step Q-learning target: no importance sampling & off-policy TD control \\
+single frame not Markov & stack of 4 frames ($84\times84$, grey) & state construction \\
+\midrule
+maximization bias \opt & Double DQN: select with $\mathbf{w}$, evaluate with $\mathbf{w}^-$ & Double Q-learning \\
+\bottomrule
+\end{tabularx}
+\caption{DQN: every problem and its fix. In the ablation, experience replay matters most; Rainbow \opt\ adds prioritized replay, dueling, multi-step, distributional, noisy nets.}
+\label{tab:sum-dqn}
+\end{table}
+
+\section{Policy Gradient}
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{Value-based} & \textbf{Policy-based} \\
+\midrule
+Learns & $\hat{q}(s,a,\mathbf{w})$, policy implicit ($\varepsilon$-greedy) & $\pi(a\mid s,\boldsymbol{\theta})$ directly \\
+Actions & discrete, few (needs $\max_a$) & discrete or continuous \\
+Policy & deterministic greedy ($\varepsilon$-soft not optimal) & stochastic by construction (aliasing, games) \\
+Convergence & a tiny change of $\hat{q}$ can switch the greedy action & probabilities change smoothly with $\boldsymbol{\theta}$; local optimum \\
+Variance & lower & evaluating a policy is inefficient, high variance \\
+\bottomrule
+\end{tabularx}
+\caption{Value-based vs policy-based; actor-critic methods learn both.}
+\label{tab:sum-vb-vs-pb}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Objective} & \textbf{Definition} & \textbf{Use} \\
+\midrule
+Start value & $J_1(\boldsymbol{\theta}) = v_{\pi_{\boldsymbol{\theta}}}(s_0)$ & episodic tasks (REINFORCE, actor-critic) \\
+Average value & $J_{avV}(\boldsymbol{\theta}) = \sum_s\mu(s)\,v_{\pi_{\boldsymbol{\theta}}}(s)$ & continuing tasks \\
+Average reward & $J_{avR}(\boldsymbol{\theta}) = \sum_s\mu(s)\sum_a\pi(a\mid s,\boldsymbol{\theta})\,r(s,a)$ & continuing tasks; $J_{avV} = J_{avR}/(1-\gamma)$ \\
+\bottomrule
+\end{tabularx}
+\caption{Objectives: for all three, $\nabla J(\boldsymbol{\theta}) \propto \sum_s\mu(s)\sum_aq_\pi(s,a)\nabla\pi(a\mid s,\boldsymbol{\theta})$ (policy gradient theorem): no derivative of $\mu$.}
+\label{tab:sum-objectives}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.6}
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Policy} & \textbf{Actions} & \textbf{Score $\nabla\ln\pi(a\mid s,\boldsymbol{\theta})$} \\
+\midrule
+Softmax, linear preferences & discrete & $\mathbf{x}(s,a) - \sum_b\pi(b\mid s,\boldsymbol{\theta})\,\mathbf{x}(s,b)$ \\
+Softmax, network preferences $h$ & discrete & $\nabla h(s,a) - \sum_b\pi(b\mid s)\,\nabla h(s,b)$ \\
+Gaussian, $\mu = \boldsymbol{\theta}_\mu^\top\mathbf{x}_\mu(s)$, $\sigma = e^{\boldsymbol{\theta}_\sigma^\top\mathbf{x}_\sigma(s)}$ & continuous & $\boldsymbol{\theta}_\mu$: $\dfrac{a-\mu}{\sigma^2}\mathbf{x}_\mu(s)$; \quad $\boldsymbol{\theta}_\sigma$: $\Bigl(\dfrac{(a-\mu)^2}{\sigma^2} - 1\Bigr)\mathbf{x}_\sigma(s)$ \\
+Gaussian, network & continuous & $\dfrac{a-\mu}{\sigma^2}\nabla\mu(s,\boldsymbol{\theta}) + \Bigl(\dfrac{(a-\mu)^2}{\sigma^2} - 1\Bigr)\nabla\ln\sigma(s,\boldsymbol{\theta})$ \\
+\bottomrule
+\end{tabularx}
+\caption{Main policy parameterizations: the algorithms only need the score, so they do not change with the policy.}
+\label{tab:sum-scores}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}X l l@{}}
+\toprule
+\textbf{Algorithm} & \textbf{In place of $q_\pi(S_t,A_t)$} & \textbf{Learns} & \textbf{Updates} \\
+\midrule
+REINFORCE & $G_t$ & $\pi$ & end of episode \\
+REINFORCE with baseline & $G_t - \hat{v}(S_t)$ & $\pi$, $\hat{v}$ & end of episode \\
+\midrule
+one-step AC = advantage AC & $\delta_t = R_{t+1} + \gamma\hat{v}(S_{t+1}) - \hat{v}(S_t)$ & $\pi$, $\hat{v}$ & every step \\
+QAC & $\hat{q}(S_t,A_t)$ & $\pi$, $\hat{q}$ & every step \\
+QAC + baseline & $\hat{q}(S_t,A_t) - \hat{v}(S_t)$ (two critics) & $\pi$, $\hat{q}$, $\hat{v}$ & every step \\
+AC with traces & $\delta_t$, with trace $\mathbf{E}^{\boldsymbol{\theta}} \leftarrow \gamma\lambda^{\boldsymbol{\theta}}\mathbf{E}^{\boldsymbol{\theta}} + I\nabla\ln\pi$ & $\pi$, $\hat{v}$ & every step \\
+\midrule
+A2C & $\hat{A}_t = G_{t:t+n} - \hat{v}(S_t)$, normalized (GAE \opt) & $\pi$, $\hat{v}$ & batch, used once \\
+PPO & $\min\bigl(r_t\hat{A}_t, \mathrm{clip}(r_t,1\pm\epsilon)\hat{A}_t\bigr)$ & $\pi$, $\hat{v}$ & batch, $K$ epochs \\
+\bottomrule
+\end{tabularx}
+\caption{All the policy gradient methods follow $\nabla J \propto \E_\pi[\,q_\pi(S_t,A_t)\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})]$ and differ in what they use in place of $q_\pi$. A baseline $b(s)$ that does not depend on the action adds no bias and reduces the variance.}
+\label{tab:sum-pg-family}
+\end{table}
+
+\section{Actor-Critic}
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{REINFORCE with baseline (MC)} & \textbf{One-step actor-critic (TD)} \\
+\midrule
+Signal for the actor & $G_t - \hat{v}(S_t,\mathbf{w})$ & $\delta_t = R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})$ \\
+Made of & all the rewards until the end & one reward + the critic's estimate \\
+When & end of the episode & every step, online \\
+Continuing tasks & no & yes \\
+Bias / variance & no bias, high variance & some bias, low variance \\
+Needs a good critic? & no (any baseline is fine) & yes: the actor follows the critic \\
+Bootstraps? & no: not an actor-critic for the book & yes \\
+\bottomrule
+\end{tabularx}
+\caption{Monte Carlo vs TD for the actor.}
+\label{tab:sum-mc-vs-td-actor}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{Critic} & \textbf{Actor} \\
+\midrule
+Role & prediction: evaluates $\pi$ with TD & control: improves $\pi$ along $\delta\nabla\ln\pi$ \\
+Step size & faster: $\alpha^{\mathbf{w}} > \alpha^{\boldsymbol{\theta}}$ (two time-scales) & slower: follows a judge that is already reasonable \\
+Trace & $\lambda^{\mathbf{w}} > 0$: carries the rewards back & $\lambda^{\boldsymbol{\theta}} = 0$ is a good start \\
+$\gamma^t$ & -- & weight $I = \gamma^t$ in the episodic boxes (often dropped in deep RL) \\
+\bottomrule
+\end{tabularx}
+\caption{Actor and critic: a guideline. The TD error with the true $v_\pi$ is an unbiased estimate of the advantage $A_\pi(s,a) = q_\pi(s,a) - v_\pi(s)$.}
+\label{tab:sum-actor-critic}
+\end{table}
+
+\section{Deep Actor-Critic}
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Problem} & \textbf{What goes wrong} & \textbf{A2C} & \textbf{PPO} \\
+\midrule
+1. correlated data & consecutive states are almost the same & $N$ environments in parallel & same \\
+2. on-policy & replay holds data of old policies & each batch used once & $K$ epochs with ratio $r_t$ and clip \\
+3. high variance & one large return dominates the batch & normalized advantages, $n$-step returns, Adam & same \\
+\bottomrule
+\end{tabularx}
+\caption{The three deep learning problems of actor-critic methods. With networks the updates are written as losses: critic $\frac{1}{2}(y - \hat{v}(S,\mathbf{w}))^2$, actor $-\delta\ln\pi(A\mid S,\boldsymbol{\theta})$, with $y$ and $\delta$ treated as numbers (semi-gradient).}
+\label{tab:sum-deep-ac-problems}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Method} & \textbf{Objective} & \textbf{How the change of $\pi$ is limited} \\
+\midrule
+Naive reuse & $\hat{\E}_t[r_t(\boldsymbol{\theta})\hat{A}_t]$, $r_t = \dfrac{\pi(A_t\mid S_t,\boldsymbol{\theta})}{\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})}$ & not limited: $\pi$ runs away from $\pi_{\text{old}}$ \\
+TRPO & $\max\hat{\E}_t[r_t\hat{A}_t]$ s.t.\ $\hat{\E}_t[\mathrm{KL}(\pi_{\text{old}}\,\|\,\pi)] \le \kappa$ & hard constraint on the average KL (second order) \\
+TRPO relaxed & $\hat{\E}_t[r_t\hat{A}_t] - \beta\,\hat{\E}_t[\mathrm{KL}(\pi_{\text{old}}\,\|\,\pi)]$ & penalty, $\beta$ adapted (first order) \\
+PPO & $\hat{\E}_t\bigl[\min\bigl(r_t\hat{A}_t,\ \mathrm{clip}(r_t,1-\epsilon,1+\epsilon)\hat{A}_t\bigr)\bigr]$ & per sample: no gradient once $r_t$ moved by more than $\epsilon$ in the right direction; corrections are never clipped \\
+\bottomrule
+\end{tabularx}
+\caption{Reusing data: close in $\boldsymbol{\theta}$ is not close in $\pi$, so the change of the policy is limited.}
+\label{tab:sum-trpo-ppo}
+\end{table}
+
+\section{Continuous Actions}
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{Stochastic: Gaussian AC, A2C, PPO} & \textbf{Deterministic: DDPG, TD3} \\
+\midrule
+Policy & a distribution $\mathcal{N}(\mu(s),\sigma(s)^2)$ & one action $\mu(s,\boldsymbol{\theta})$ \\
+Gradient & $\hat{A}$ (or $\delta$) times $\nabla\ln\pi$, over sampled actions & through the critic: $\nabla_{\boldsymbol{\theta}}\mu\,\nabla_a\hat{q}(S,a)|_{a=\mu(S)}$ \\
+Critic & $\hat{v}$ & $\hat{q}$ (two in TD3) \\
+Data & on-policy (PPO: a few epochs) & off-policy: replay buffer \\
+Exploration & built in ($\sigma$ shrinks by itself) & noise added to the action \\
+Main risk & many samples, high variance & relies on an accurate critic \\
+\bottomrule
+\end{tabularx}
+\caption{Stochastic vs deterministic actors. SAC \opt: stochastic actor trained off-policy, two $\hat{q}$ critics, entropy bonus, reparameterization trick.}
+\label{tab:sum-stoch-det}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}l l l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Actions} & \textbf{Policy} & \textbf{Critic} & \textbf{Data} \\
+\midrule
+DQN & discrete & greedy on $\hat{q}$ & $\hat{q}$, target network & off-policy, replay \\
+A2C & both & stochastic $\pi$ & $\hat{v}$ & on-policy, parallel environments \\
+PPO & both & stochastic $\pi$ & $\hat{v}$ & on-policy, $K$ epochs \\
+DDPG, TD3 & continuous & deterministic $\mu$ & $\hat{q}$ (two in TD3) & off-policy, replay \\
+SAC & continuous & stochastic $\pi$ + entropy & two $\hat{q}$ & off-policy, replay \\
+\bottomrule
+\end{tabularx}
+\caption{The big picture of deep RL. First choices: DQN for discrete actions with a deterministic policy, PPO for a stochastic policy or a cheap simulator, TD3 or SAC for continuous actions with expensive data.}
+\label{tab:sum-deep-rl}
+\end{table}
+
+\section{Overview of the Algorithms}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X l l c l l@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Problem} & \textbf{Approx.} & \textbf{Bootstrap} & \textbf{Policy} & \textbf{Learns} \\
+\midrule
+$n$-step TD & Prediction & table & yes & on & $V$ \\
+$n$-step SARSA & Control & table & yes & on & $Q$ \\
+TD($\lambda$) & Prediction & table & yes & on & $V$ \\
+SARSA($\lambda$) & Control & table & yes & on & $Q$ \\
+\midrule
+Gradient MC & Prediction & any & no & on & $\hat{v}$ \\
+Semi-gradient TD(0), $n$-step, TD($\lambda$) & Prediction & any & yes & on & $\hat{v}$ \\
+Semi-gradient SARSA, SARSA($\lambda$) & Control & any & yes & on & $\hat{q}$ \\
+Q-learning with VFA & Control & any & yes & off & $\hat{q}$ \\
+LSMC / LSTD & Prediction & linear & no / yes & on/off & $\hat{v}$ \\
+LSPI & Control & linear & yes & off & $\hat{q}$ \\
+\midrule
+DQN & Control & network & yes & off & $\hat{q}$ \\
+\midrule
+REINFORCE (+ baseline) & Control & any & no & on & $\pi$ (+ $\hat{v}$) \\
+One-step AC, AC with traces & Control & any & yes & on & $\pi$, $\hat{v}$ \\
+QAC, advantage AC (two critics) & Control & any & yes & on & $\pi$, $\hat{q}$ (+ $\hat{v}$) \\
+A2C, PPO & Control & network & yes & on & $\pi$, $\hat{v}$ \\
+DDPG, TD3 & Control & network & yes & off & $\mu$, $\hat{q}$ \\
+SAC \opt & Control & network & yes & off & $\pi$, $\hat{q}$ \\
+\bottomrule
+\end{tabularx}
+\caption{Main properties of the algorithms of Part II.}
+\label{tab:algo-overview-part2}
+\end{table}
+
+\section{Update Rules}
+With function approximation the update rules keep the form of Part I, with a gradient in place of the single table entry:
+\[\textit{Parameters}\leftarrow\textit{Parameters}+\textit{StepSize}\times\textit{Signal}\times\textit{Direction}\]
+For value functions the signal is an error (target minus estimate) and the direction is $\nabla\hat{v}$ or $\nabla\hat{q}$; for policies the signal says how good the action was and the direction is the score $\nabla\ln\pi$.
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} l >{\raggedright\arraybackslash}X l@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Updates} & \textbf{Signal} & \textbf{Direction} \\
+\midrule
+$n$-step TD & $V(S_t)$ & $G_{t:t+n} - V(S_t)$ & -- \\
+$n$-step SARSA & $Q(S_t,A_t)$ & $G_{t:t+n} - Q(S_t,A_t)$ & -- \\
+TD($\lambda$) (backward) & $V(s)$, all $s$ & $\delta_t = R_{t+1} + \gamma V(S_{t+1}) - V(S_t)$ & $E_t(s)$ \\
+SARSA($\lambda$) & $Q(s,a)$, all $s,a$ & $\delta_t = R_{t+1} + \gamma Q(S_{t+1},A_{t+1}) - Q(S_t,A_t)$ & $E_t(s,a)$ \\
+\midrule
+Gradient MC & $\mathbf{w}$ & $G_t - \hat{v}(S_t,\mathbf{w})$ & $\nabla\hat{v}(S_t,\mathbf{w})$ \\
+Semi-gradient TD(0) & $\mathbf{w}$ & $R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})$ & $\nabla\hat{v}(S_t,\mathbf{w})$ \\
+$n$-step semi-gradient TD & $\mathbf{w}$ & $G_{t:t+n} - \hat{v}(S_t,\mathbf{w})$ & $\nabla\hat{v}(S_t,\mathbf{w})$ \\
+Semi-gradient TD($\lambda$) & $\mathbf{w}$ & $\delta_t$ & $\mathbf{E}_t = \gamma\lambda\mathbf{E}_{t-1} + \nabla\hat{v}(S_t,\mathbf{w})$ \\
+Semi-gradient SARSA & $\mathbf{w}$ & $R_{t+1} + \gamma\hat{q}(S_{t+1},A_{t+1},\mathbf{w}) - \hat{q}(S_t,A_t,\mathbf{w})$ & $\nabla\hat{q}(S_t,A_t,\mathbf{w})$ \\
+Q-learning with VFA & $\mathbf{w}$ & $R_{t+1} + \gamma\max_a\hat{q}(S_{t+1},a,\mathbf{w}) - \hat{q}(S_t,A_t,\mathbf{w})$ & $\nabla\hat{q}(S_t,A_t,\mathbf{w})$ \\
+DQN & $\mathbf{w}$ & $r + \gamma\max_{a'}\hat{q}(s',a',\mathbf{w}^-) - \hat{q}(s,a,\mathbf{w})$ (mini-batch) & $\nabla\hat{q}(s,a,\mathbf{w})$ \\
+\midrule
+REINFORCE & $\boldsymbol{\theta}$ & $\gamma^tG_t$ & $\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$ \\
+REINFORCE with baseline & $\boldsymbol{\theta}$ / $\mathbf{w}$ & $\gamma^t(G_t - \hat{v}(S_t,\mathbf{w}))$ / $G_t - \hat{v}(S_t,\mathbf{w})$ & $\nabla\ln\pi$ / $\nabla\hat{v}$ \\
+One-step actor-critic & $\boldsymbol{\theta}$ / $\mathbf{w}$ & $I\delta$ / $\delta$, \; $\delta = R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$ & $\nabla\ln\pi$ / $\nabla\hat{v}$ \\
+QAC & $\boldsymbol{\theta}$ / $\mathbf{w}$ & $I\hat{q}(S,A,\mathbf{w})$ / $R + \gamma\hat{q}(S',A',\mathbf{w}) - \hat{q}(S,A,\mathbf{w})$ & $\nabla\ln\pi$ / $\nabla\hat{q}$ \\
+Advantage AC (two critics) & $\boldsymbol{\theta}$ & $I\bigl(\hat{q}(S,A,\mathbf{w}_q) - \hat{v}(S,\mathbf{w}_v)\bigr)$ & $\nabla\ln\pi$ \\
+AC with traces & $\boldsymbol{\theta}$ / $\mathbf{w}$ & $\delta$ & $\mathbf{E}^{\boldsymbol{\theta}}$ / $\mathbf{E}^{\mathbf{w}}$ \\
+Gaussian AC (linear) & $\boldsymbol{\theta}_\mu$ / $\boldsymbol{\theta}_\sigma$ & $I\delta$ & $\frac{A-\mu}{\sigma^2}\mathbf{x}_\mu$ / $\bigl(\frac{(A-\mu)^2}{\sigma^2} - 1\bigr)\mathbf{x}_\sigma$ \\
+DDPG (actor) & $\boldsymbol{\theta}$ & $\nabla_a\hat{q}(S,a,\mathbf{w})|_{a=\mu(S,\boldsymbol{\theta})}$ & $\nabla_{\boldsymbol{\theta}}\mu(S,\boldsymbol{\theta})$ \\
+\bottomrule
+\end{tabularx}
+\caption{Signal and direction of the update rules of Part II (``/'': actor / critic, or the two parameter vectors).}
+\label{tab:update-rules-part2}
+\end{table}
+A2C and PPO are written as losses minimized with Adam: A2C, $L = -\sum_t\hat{A}_t\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) + c_v\sum_t(G_t - \hat{v}(S_t,\mathbf{w}))^2$; PPO maximizes $\sum_t\min\bigl(r_t\hat{A}_t, \mathrm{clip}(r_t,1-\epsilon,1+\epsilon)\hat{A}_t\bigr) - c_v\sum_t(G_t - \hat{v}(S_t,\mathbf{w}))^2$. The least-squares methods (LSTD, LSPI) have no update rule: they solve $\mathbf{A}\mathbf{w} = \mathbf{b}$ (Table~\ref{tab:sum-least-squares}).
+
+\section{Pseudocode of All the Algorithms}
+\label{sec:all-pseudocode-part2}
+
+The table below collects the pseudocode of the algorithms of Part II, grouped by family; the numbering continues the one of Table~\ref{tab:all-pseudocode}. The rows marked \opt\ are optional: for the deep RL algorithms the pseudocode is to be read and understood, not memorized.
+
+% indentation and cell helpers (the same as in the summary of Part I)
+\providecommand{\Ii}{\hspace*{1.2em}}
+\providecommand{\Iii}{\hspace*{2.4em}}
+\providecommand{\Iiii}{\hspace*{3.6em}}
+\providecommand{\pc}[1]{\begin{minipage}[t]{\linewidth}\raggedright #1\par\vspace{3pt}\end{minipage}}
+\providecommand{\algfam}[1]{\multicolumn{2}{@{}l@{}}{\cellcolor{blue!8}\rule{0pt}{2.6ex}\textbf{#1}}\\*\midrule}
+\providecommand{\algname}[2]{\pc{\textbf{#1}\\[2pt]\textit{#2}}}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{longtable}{@{}p{3.1cm}p{\dimexpr\textwidth-3.1cm-2\tabcolsep\relax}@{}}
+\caption{Pseudocode of the algorithms of Part II.}\label{tab:all-pseudocode-part2}\\
+\toprule
+\textbf{Algorithm} & \textbf{Pseudocode} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Algorithm} & \textbf{Pseudocode} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+%-------------------------------------------------------------
+\algfam{$n$-step bootstrapping and TD($\lambda$) (tabular)}
+\algname{24. $n$-step TD}{Prediction of $V \approx v_\pi$} &
+\pc{Input: $\pi$; parameters: step size $\alpha \in (0,1]$, a positive integer $n$\\
+Initialize $V(s)$ arbitrarily; store and access $S_t$, $R_t$ with index mod $n+1$\\
+Loop for each episode:\\
+\Ii Initialize and store $S_0 \neq$ terminal; $T \leftarrow \infty$\\
+\Ii Loop for $t = 0,1,2,\dots$:\\
+\Iii If $t < T$: take an action according to $\pi(\cdot\mid S_t)$, observe and store $R_{t+1}$, $S_{t+1}$; if $S_{t+1}$ is terminal, $T \leftarrow t+1$\\
+\Iii$\tau \leftarrow t - n + 1$\quad ($\tau$ is the time whose estimate is updated)\\
+\Iii If $\tau \ge 0$:\\
+\Iiii$G \leftarrow \sum_{i=\tau+1}^{\min(\tau+n,T)}\gamma^{i-\tau-1}R_i$\\
+\Iiii If $\tau + n < T$: $G \leftarrow G + \gamma^nV(S_{\tau+n})$\\
+\Iiii$V(S_\tau) \leftarrow V(S_\tau) + \alpha\bigl[G - V(S_\tau)\bigr]$\\
+\Ii until $\tau = T-1$} \\
+\midrule
+\algname{25. $n$-step SARSA}{Control, $Q \approx q_*$ or $q_\pi$} &
+\pc{As algorithm 24 with actions: select and store $A_0 \sim \pi(\cdot\mid S_0)$; at each step take $A_t$ and, if $S_{t+1}$ is not terminal, select and store $A_{t+1} \sim \pi(\cdot\mid S_{t+1})$. The update is\\
+\Ii If $\tau + n < T$: $G \leftarrow G + \gamma^nQ(S_{\tau+n},A_{\tau+n})$\\
+\Ii$Q(S_\tau,A_\tau) \leftarrow Q(S_\tau,A_\tau) + \alpha\bigl[G - Q(S_\tau,A_\tau)\bigr]$\\
+\Ii If $\pi$ is being learned: make $\pi(\cdot\mid S_\tau)$ $\varepsilon$-greedy w.r.t.\ $Q$} \\
+\midrule
+\algname{26. Tabular TD($\lambda$)}{Prediction of $V \approx v_\pi$, backward view} &
+\pc{Initialize $V(s)$ arbitrarily, $V(\text{terminal}) = 0$\\
+Loop for each episode:\\
+\Ii$E(s) \leftarrow 0$ for all $s$; initialize $S$\\
+\Ii Loop for each step of episode:\\
+\Iii$A \leftarrow$ action given by $\pi$ for $S$; take $A$, observe $R, S'$\\
+\Iii$\delta \leftarrow R + \gamma V(S') - V(S)$\\
+\Iii$E(S) \leftarrow E(S) + 1$\quad (accumulating traces)\\
+\Iii For all $s$: $V(s) \leftarrow V(s) + \alpha\delta E(s)$;\quad $E(s) \leftarrow \gamma\lambda E(s)$\\
+\Iii$S \leftarrow S'$\\
+\Ii until $S$ is terminal} \\
+\midrule
+\algname{27. SARSA($\lambda$)}{Control, accumulating traces} &
+\pc{Initialize $Q(s,a)$ arbitrarily\\
+Loop for each episode:\\
+\Ii$E(s,a) \leftarrow 0$ for all $s,a$; initialize $S, A$\\
+\Ii Loop for each step of episode:\\
+\Iii Take $A$, observe $R, S'$; choose $A'$ from $S'$ using the policy derived from $Q$ (e.g.\ $\varepsilon$-greedy)\\
+\Iii$\delta \leftarrow R + \gamma Q(S',A') - Q(S,A)$\\
+\Iii$E(S,A) \leftarrow E(S,A) + 1$\\
+\Iii For all $s,a$: $Q(s,a) \leftarrow Q(s,a) + \alpha\delta E(s,a)$;\quad $E(s,a) \leftarrow \gamma\lambda E(s,a)$\\
+\Iii$S \leftarrow S'$; $A \leftarrow A'$\\
+\Ii until $S$ is terminal} \\
+\pagebreak
+%-------------------------------------------------------------
+\algfam{Value function approximation}
+\algname{28. Gradient Monte Carlo}{Prediction of $\hat{v} \approx v_\pi$} &
+\pc{Input: $\pi$, a differentiable $\hat{v}(s,\mathbf{w})$; parameter: $\alpha > 0$\\
+Initialize $\mathbf{w}$ arbitrarily (e.g.\ $\mathbf{w} = \mathbf{0}$)\\
+Loop forever (for each episode):\\
+\Ii Generate an episode $S_0, A_0, R_1, \dots, R_T, S_T$ using $\pi$\\
+\Ii Loop for $t = 0, 1, \dots, T-1$:\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[G_t - \hat{v}(S_t,\mathbf{w})\bigr]\nabla\hat{v}(S_t,\mathbf{w})$} \\
+\midrule
+\algname{29. Semi-gradient TD(0)}{Prediction of $\hat{v} \approx v_\pi$} &
+\pc{Input: $\pi$, a differentiable $\hat{v}$ with $\hat{v}(\text{terminal},\cdot) = 0$; parameter: $\alpha > 0$\\
+Initialize $\mathbf{w}$ arbitrarily\\
+Loop for each episode:\\
+\Ii Initialize $S$\\
+\Ii Loop for each step of episode:\\
+\Iii Choose $A \sim \pi(\cdot\mid S)$; take $A$, observe $R, S'$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})\bigr]\nabla\hat{v}(S,\mathbf{w})$\\
+\Iii$S \leftarrow S'$\\
+\Ii until $S$ is terminal} \\
+\midrule
+\algname{30. $n$-step semi-gradient TD}{Prediction of $\hat{v} \approx v_\pi$} &
+\pc{As algorithm 24, with $\hat{v}(S_{\tau+n},\mathbf{w})$ in the bootstrap and the update\\
+\Ii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[G - \hat{v}(S_\tau,\mathbf{w})\bigr]\nabla\hat{v}(S_\tau,\mathbf{w})$} \\
+\midrule
+\algname{31. Semi-gradient TD($\lambda$)}{Prediction of $\hat{v} \approx v_\pi$, one trace per weight} &
+\pc{Input: $\pi$, a differentiable $\hat{v}$ with $\hat{v}(\text{terminal},\cdot) = 0$; parameters: $\alpha > 0$, $\lambda \in [0,1]$\\
+Initialize $\mathbf{w}$ arbitrarily\\
+Loop for each episode:\\
+\Ii Initialize $S$; $\mathbf{E} \leftarrow \mathbf{0}$ ($d$-dimensional)\\
+\Ii Loop for each step of episode:\\
+\Iii Choose $A \sim \pi(\cdot\mid S)$; take $A$, observe $R, S'$\\
+\Iii$\mathbf{E} \leftarrow \gamma\lambda\mathbf{E} + \nabla\hat{v}(S,\mathbf{w})$\\
+\Iii$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\delta\mathbf{E}$\\
+\Iii$S \leftarrow S'$\\
+\Ii until $S'$ is terminal} \\
+\midrule
+\algname{32. Episodic semi-gradient SARSA}{Control, $\hat{q} \approx q_*$} &
+\pc{Input: a differentiable $\hat{q}(s,a,\mathbf{w})$; parameters: $\alpha > 0$, small $\varepsilon > 0$\\
+Initialize $\mathbf{w}$ arbitrarily\\
+Loop for each episode:\\
+\Ii$S, A \leftarrow$ initial state and action of the episode (e.g.\ $\varepsilon$-greedy)\\
+\Ii Loop for each step of episode:\\
+\Iii Take $A$, observe $R, S'$\\
+\Iii If $S'$ is terminal: $\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[R - \hat{q}(S,A,\mathbf{w})\bigr]\nabla\hat{q}(S,A,\mathbf{w})$; go to next episode\\
+\Iii Choose $A'$ as a function of $\hat{q}(S',\cdot,\mathbf{w})$ (e.g.\ $\varepsilon$-greedy)\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl[R + \gamma\hat{q}(S',A',\mathbf{w}) - \hat{q}(S,A,\mathbf{w})\bigr]\nabla\hat{q}(S,A,\mathbf{w})$\\
+\Iii$S \leftarrow S'$; $A \leftarrow A'$\\
+Q-learning with VFA: the same with target $R + \gamma\max_a\hat{q}(S',a,\mathbf{w})$ (can diverge already with linear features).} \\
+\midrule
+\algname{33. Linear SARSA($\lambda$)}{Control, binary features (e.g.\ tile coding)} &
+\pc{Input: $\mathcal{F}(s,a)$, the set of active features of $(s,a)$; parameters: $\alpha > 0$, $\lambda \in [0,1]$, small $\varepsilon > 0$\\
+Initialize $\mathbf{w}$ (e.g.\ $\mathbf{0}$) and $\mathbf{E}$\\
+Loop for each episode:\\
+\Ii Initialize $S$; choose $A$ $\varepsilon$-greedy w.r.t.\ $\hat{q}(S,\cdot,\mathbf{w})$; $\mathbf{E} \leftarrow \mathbf{0}$\\
+\Ii Loop for each step of episode:\\
+\Iii Take $A$, observe $R, S'$; $\delta \leftarrow R$\\
+\Iii For $i \in \mathcal{F}(S,A)$: $\delta \leftarrow \delta - w_i$; $E_i \leftarrow E_i + 1$ or $E_i \leftarrow 1$ (accumulating or replacing)\\
+\Iii If $S'$ is terminal: $\mathbf{w} \leftarrow \mathbf{w} + \alpha\delta\mathbf{E}$; go to next episode\\
+\Iii Choose $A'$ $\varepsilon$-greedy w.r.t.\ $\hat{q}(S',\cdot,\mathbf{w})$\\
+\Iii For $i \in \mathcal{F}(S',A')$: $\delta \leftarrow \delta + \gamma w_i$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\delta\mathbf{E}$;\quad $\mathbf{E} \leftarrow \gamma\lambda\mathbf{E}$\\
+\Iii$S \leftarrow S'$; $A \leftarrow A'$} \\
+\midrule
+\algname{34. LSTD}{Batch prediction, linear features} &
+\pc{Given transitions $(S_t, R_{t+1}, S_{t+1})$ collected with $\pi$, $\mathbf{x}(\text{terminal}) = \mathbf{0}$:\\
+\Ii$\mathbf{A} \leftarrow \sum_t\mathbf{x}(S_t)\bigl(\mathbf{x}(S_t) - \gamma\mathbf{x}(S_{t+1})\bigr)^\top$;\quad $\mathbf{b} \leftarrow \sum_t\mathbf{x}(S_t)R_{t+1}$\\
+\Ii$\mathbf{w} \leftarrow \mathbf{A}^{-1}\mathbf{b}$\quad (the TD fixed point; LSMC and LSTD($\lambda$) in Table~\ref{tab:sum-least-squares})} \\
+\midrule
+\algname{35. LSPI}{Batch control, linear features} &
+\pc{Input: experience $\mathcal{D}$ of transitions $(S_t,A_t,R_{t+1},S_{t+1})$, initial policy $\pi_0$\\
+$\pi' \leftarrow \pi_0$\\
+Repeat:\\
+\Ii$\pi \leftarrow \pi'$\\
+\Ii$\mathbf{w} \leftarrow \mathrm{LSTDQ}(\pi,\mathcal{D})$\quad (off-policy evaluation of $q_\pi$ on the same data)\\
+\Ii For all $s$: $\pi'(s) \leftarrow \argmax_a\hat{q}(s,a,\mathbf{w})$\\
+until $\pi' \approx \pi$; return $\pi$} \\
+\midrule
+\algname{36. SGD with experience replay}{Batch prediction} &
+\pc{Store the experience $\mathcal{D} = \{\langle s, v^\pi\rangle\}$ (with $v^\pi$ a target)\\
+Repeat:\\
+\Ii Sample $\langle s, v^\pi\rangle \sim \mathcal{D}$ at random\\
+\Ii$\mathbf{w} \leftarrow \mathbf{w} + \alpha\bigl(v^\pi - \hat{v}(s,\mathbf{w})\bigr)\nabla\hat{v}(s,\mathbf{w})$\\
+Random sampling breaks the correlations and reuses every sample.} \\
+\midrule
+\algname{37. DQN}{Deep Q-learning with experience replay and fixed targets (simplified)} &
+\pc{Initialize the replay memory $\mathcal{D}$ (capacity $N$), $\hat{q}$ with random weights $\mathbf{w}$, target weights $\mathbf{w}^- \leftarrow \mathbf{w}$\\
+Loop for each episode:\\
+\Ii Initialize $S$\\
+\Ii Loop for each step of episode:\\
+\Iii Choose $A$ $\varepsilon$-greedy w.r.t.\ $\hat{q}(S,\cdot,\mathbf{w})$; take $A$, observe $R, S'$; store $(S,A,R,S')$ in $\mathcal{D}$\\
+\Iii Sample a random mini-batch of $B$ transitions $(s_j,a_j,r_j,s'_j)$ from $\mathcal{D}$\\
+\Iii$y_j \leftarrow r_j$ if $s'_j$ is terminal, otherwise $y_j \leftarrow r_j + \gamma\max_{a'}\hat{q}(s'_j,a',\mathbf{w}^-)$\\
+\Iii One gradient step on $\frac{1}{B}\sum_j\bigl(y_j - \hat{q}(s_j,a_j,\mathbf{w})\bigr)^2$ w.r.t.\ $\mathbf{w}$\\
+\Iii Every $C$ steps: $\mathbf{w}^- \leftarrow \mathbf{w}$\\
+\Iii$S \leftarrow S'$\\
+\Ii until $S$ is terminal} \\
+\pagebreak
+%-------------------------------------------------------------
+\algfam{Policy gradient and actor-critic}
+\algname{38. REINFORCE}{Monte Carlo policy gradient, episodic} &
+\pc{Input: a differentiable policy $\pi(a\mid s,\boldsymbol{\theta})$; parameter: $\alpha > 0$\\
+Initialize $\boldsymbol{\theta}$ (e.g.\ $\mathbf{0}$)\\
+Loop forever (for each episode):\\
+\Ii Generate an episode $S_0, A_0, R_1, \dots, S_{T-1}, A_{T-1}, R_T$ following $\pi(\cdot\mid\cdot,\boldsymbol{\theta})$\\
+\Ii Loop for $t = 0, 1, \dots, T-1$:\\
+\Iii$G \leftarrow \sum_{k=t+1}^{T}\gamma^{k-t-1}R_k$\quad ($G_t$)\\
+\Iii$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\gamma^tG\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$} \\
+\midrule
+\algname{39. REINFORCE with baseline}{Monte Carlo, baseline $\hat{v}(s,\mathbf{w})$} &
+\pc{Input: differentiable $\pi(a\mid s,\boldsymbol{\theta})$ and $\hat{v}(s,\mathbf{w})$; parameters: $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$\\
+Loop forever (for each episode):\\
+\Ii Generate an episode following $\pi(\cdot\mid\cdot,\boldsymbol{\theta})$\\
+\Ii Loop for $t = 0, 1, \dots, T-1$:\\
+\Iii$G \leftarrow \sum_{k=t+1}^{T}\gamma^{k-t-1}R_k$;\quad $\delta \leftarrow G - \hat{v}(S_t,\mathbf{w})$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S_t,\mathbf{w})$\\
+\Iii$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}\gamma^t\delta\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$} \\
+\midrule
+\algname{40. One-step actor-critic}{TD actor-critic = advantage actor-critic, episodic} &
+\pc{Input: differentiable $\pi(a\mid s,\boldsymbol{\theta})$ (actor) and $\hat{v}(s,\mathbf{w})$ (critic); parameters: $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$\\
+Loop forever (for each episode):\\
+\Ii Initialize $S$; $I \leftarrow 1$\\
+\Ii Loop while $S$ is not terminal:\\
+\Iii$A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$; take $A$, observe $S', R$\\
+\Iii$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\quad ($\hat{v}(S',\mathbf{w}) \doteq 0$ if $S'$ is terminal)\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S,\mathbf{w})$\quad (critic: semi-gradient TD(0))\\
+\Iii$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\delta\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$\quad (actor)\\
+\Iii$I \leftarrow \gamma I$; $S \leftarrow S'$} \\
+\midrule
+\algname{41. QAC}{Actor-critic with a $q$-critic} &
+\pc{Input: differentiable $\pi(a\mid s,\boldsymbol{\theta})$ and $\hat{q}(s,a,\mathbf{w})$; parameters: $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$\\
+Loop for each episode:\\
+\Ii Initialize $S$; $A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$; $I \leftarrow 1$\\
+\Ii Loop for each step of the episode:\\
+\Iii Take $A$, observe $R, S'$; $A' \sim \pi(\cdot\mid S',\boldsymbol{\theta})$\\
+\Iii$\delta \leftarrow R + \gamma\hat{q}(S',A',\mathbf{w}) - \hat{q}(S,A,\mathbf{w})$\quad (critic: SARSA-style TD(0))\\
+\Iii$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\,\hat{q}(S,A,\mathbf{w})\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{q}(S,A,\mathbf{w})$\\
+\Iii$I \leftarrow \gamma I$; $S \leftarrow S'$; $A \leftarrow A'$} \\
+\midrule
+\algname{42. Advantage actor-critic (two critics)}{QAC + baseline} &
+\pc{As algorithm 41 with a second critic $\hat{v}(s,\mathbf{w}_v)$:\\
+\Ii$\delta_q \leftarrow R + \gamma\hat{q}(S',A',\mathbf{w}_q) - \hat{q}(S,A,\mathbf{w}_q)$;\quad $\delta_v \leftarrow R + \gamma\hat{v}(S',\mathbf{w}_v) - \hat{v}(S,\mathbf{w}_v)$\\
+\Ii$\mathbf{w}_q \leftarrow \mathbf{w}_q + \alpha^q\delta_q\nabla\hat{q}(S,A,\mathbf{w}_q)$;\quad $\mathbf{w}_v \leftarrow \mathbf{w}_v + \alpha^v\delta_v\nabla\hat{v}(S,\mathbf{w}_v)$\\
+\Ii$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\bigl(\hat{q}(S,A,\mathbf{w}_q) - \hat{v}(S,\mathbf{w}_v)\bigr)\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$} \\
+\midrule
+\algname{43. Actor-critic with eligibility traces}{Episodic, one trace per weight} &
+\pc{Input: differentiable $\pi(a\mid s,\boldsymbol{\theta})$ and $\hat{v}(s,\mathbf{w})$; parameters: $\lambda^{\boldsymbol{\theta}}, \lambda^{\mathbf{w}} \in [0,1]$, $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$\\
+Loop forever (for each episode):\\
+\Ii Initialize $S$; $\mathbf{E}^{\mathbf{w}} \leftarrow \mathbf{0}$; $\mathbf{E}^{\boldsymbol{\theta}} \leftarrow \mathbf{0}$; $I \leftarrow 1$\\
+\Ii Loop while $S$ is not terminal:\\
+\Iii$A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$; take $A$, observe $S', R$\\
+\Iii$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\quad ($\hat{v}(S',\mathbf{w}) \doteq 0$ if $S'$ is terminal)\\
+\Iii$\mathbf{E}^{\mathbf{w}} \leftarrow \gamma\lambda^{\mathbf{w}}\mathbf{E}^{\mathbf{w}} + \nabla\hat{v}(S,\mathbf{w})$\\
+\Iii$\mathbf{E}^{\boldsymbol{\theta}} \leftarrow \gamma\lambda^{\boldsymbol{\theta}}\mathbf{E}^{\boldsymbol{\theta}} + I\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\mathbf{E}^{\mathbf{w}}$;\quad $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}\delta\,\mathbf{E}^{\boldsymbol{\theta}}$\\
+\Iii$I \leftarrow \gamma I$; $S \leftarrow S'$} \\
+\pagebreak
+%-------------------------------------------------------------
+\algfam{Deep actor-critic and continuous actions}
+\algname{44. A2C\opt}{Advantage actor-critic with networks, $N$ environments, $n$ steps} &
+\pc{Input: networks $\pi(a\mid s,\boldsymbol{\theta})$, $\hat{v}(s,\mathbf{w})$; $N$ environments; $n$; $c_v$; Adam\\
+Loop (for each iteration):\\
+\Ii In each of the $N$ environments: run $n$ steps with $\pi(\cdot\mid\cdot,\boldsymbol{\theta})$, store $S_t, A_t, R_{t+1}$\\
+\Ii$G \leftarrow \hat{v}(S_n,\mathbf{w})$ (0 if terminal); for $t = n-1,\dots,0$: $G \leftarrow R_{t+1} + \gamma G$, $G_t \leftarrow G$\\
+\Ii$\hat{A}_t \leftarrow G_t - \hat{v}(S_t,\mathbf{w})$, then normalize $\hat{A}$ over the batch\\
+\Ii$L \leftarrow -\sum_t\hat{A}_t\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) + c_v\sum_t\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)^2$\\
+\Ii One gradient step on $L$ (both $\boldsymbol{\theta}$ and $\mathbf{w}$), then the data are thrown away} \\
+\midrule
+\algname{45. PPO-Clip\opt}{A2C that reuses each batch $K$ times} &
+\pc{Input: networks $\pi(a\mid s,\boldsymbol{\theta})$, $\hat{v}(s,\mathbf{w})$; clipping $\epsilon$ (e.g.\ 0.2); $K$ epochs; Adam\\
+Loop (for each iteration):\\
+\Ii$\boldsymbol{\theta}_{\text{old}} \leftarrow \boldsymbol{\theta}$; collect $T$ steps with $\pi(\cdot\mid\cdot,\boldsymbol{\theta}_{\text{old}})$, keep $\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$\\
+\Ii Returns $G_t$ and advantages $\hat{A}_t$ with the critic ($n$-step or GAE); normalize $\hat{A}$\\
+\Ii For $K$ epochs, for each mini-batch of the same data:\\
+\Iii$r_t \leftarrow \pi(A_t\mid S_t,\boldsymbol{\theta})/\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$\\
+\Iii$L \leftarrow \sum_t\min\bigl(r_t\hat{A}_t,\ \mathrm{clip}(r_t,1-\epsilon,1+\epsilon)\hat{A}_t\bigr) - c_v\sum_t\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)^2$\\
+\Iii One gradient ascent step on $L$ (both $\boldsymbol{\theta}$ and $\mathbf{w}$)\\
+With a Gaussian actor: $A_t \sim \mathcal{N}(\mu(S_t,\boldsymbol{\theta}_{\text{old}}),\sigma(S_t,\boldsymbol{\theta}_{\text{old}})^2)$ and $r_t$ is a ratio of densities.} \\
+\midrule
+\algname{46. One-step actor-critic, Gaussian actor}{Continuous actions, linear actor} &
+\pc{Input: $\mu(s,\boldsymbol{\theta}_\mu) = \boldsymbol{\theta}_\mu^\top\mathbf{x}_\mu(s)$, $\sigma(s,\boldsymbol{\theta}_\sigma) = e^{\boldsymbol{\theta}_\sigma^\top\mathbf{x}_\sigma(s)}$; critic $\hat{v}(s,\mathbf{w})$; $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$\\
+Loop forever (for each episode):\\
+\Ii Initialize $S$; $I \leftarrow 1$\\
+\Ii Loop while $S$ is not terminal:\\
+\Iii$A \sim \mathcal{N}\bigl(\mu(S),\sigma(S)^2\bigr)$; take $A$, observe $R, S'$\\
+\Iii$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\\
+\Iii$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S,\mathbf{w})$\\
+\Iii$\boldsymbol{\theta}_\mu \leftarrow \boldsymbol{\theta}_\mu + \alpha^{\boldsymbol{\theta}}I\delta\,\frac{A-\mu(S)}{\sigma(S)^2}\,\mathbf{x}_\mu(S)$\\
+\Iii$\boldsymbol{\theta}_\sigma \leftarrow \boldsymbol{\theta}_\sigma + \alpha^{\boldsymbol{\theta}}I\delta\bigl(\frac{(A-\mu(S))^2}{\sigma(S)^2} - 1\bigr)\mathbf{x}_\sigma(S)$\\
+\Iii$I \leftarrow \gamma I$; $S \leftarrow S'$\\
+With a network actor: $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\delta\bigl(\frac{A-\mu}{\sigma^2}\nabla\mu(S,\boldsymbol{\theta}) + \bigl(\frac{(A-\mu)^2}{\sigma^2} - 1\bigr)\nabla\ln\sigma(S,\boldsymbol{\theta})\bigr)$ (backprop).} \\
+\midrule
+\algname{47. DDPG\opt}{Deterministic actor, off-policy, replay buffer} &
+\pc{Input: actor $\mu(s,\boldsymbol{\theta})$, critic $\hat{q}(s,a,\mathbf{w})$, targets $\boldsymbol{\theta}^-, \mathbf{w}^-$; replay buffer $\mathcal{D}$\\
+Loop (for each step):\\
+\Ii$A \leftarrow \mathrm{clip}\bigl(\mu(S,\boldsymbol{\theta}) + \varepsilon\bigr)$, $\varepsilon \sim \mathcal{N}(0,\sigma^2)$; take $A$, observe $R, S', d$\\
+\Ii Store $(S,A,R,S',d)$ in $\mathcal{D}$; sample a mini-batch from $\mathcal{D}$\\
+\Ii$y \leftarrow R + \gamma(1-d)\,\hat{q}\bigl(S',\mu(S',\boldsymbol{\theta}^-),\mathbf{w}^-\bigr)$\\
+\Ii Critic: one step to minimize $\sum\bigl(y - \hat{q}(S,A,\mathbf{w})\bigr)^2$\\
+\Ii Actor: one step to maximize $\sum\hat{q}\bigl(S,\mu(S,\boldsymbol{\theta}),\mathbf{w}\bigr)$ (deterministic policy gradient)\\
+\Ii$\boldsymbol{\theta}^- \leftarrow \tau\boldsymbol{\theta} + (1-\tau)\boldsymbol{\theta}^-$;\quad $\mathbf{w}^- \leftarrow \tau\mathbf{w} + (1-\tau)\mathbf{w}^-$} \\
+\midrule
+\algname{48. TD3\opt}{DDPG with three fixes} &
+\pc{As algorithm 47 with: two critics $\hat{q}_1, \hat{q}_2$ trained towards the same target\\
+\Ii$y = R + \gamma(1-d)\min_{i=1,2}\hat{q}_i\bigl(S',\ \mu(S',\boldsymbol{\theta}^-) + \mathrm{clip}(\varepsilon,-c,c),\ \mathbf{w}_i^-\bigr)$\\
+(noise also on the target action); the actor is updated every 2 critic updates.} \\
+\end{longtable}
+}

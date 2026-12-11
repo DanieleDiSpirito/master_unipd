@@ -1,0 +1,101 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {13}Deep Actor-Critic: A2C and PPO}{107}{chapter.13}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{lot}{\contentsline {table}{\numberline {13.1}{\ignorespaces Discrete vs continuous actions.}}{107}{table.caption.100}\protected@file@percent }
+\newlabel{tab:discrete_continuous}{{13.1}{107}{Discrete vs continuous actions}{table.caption.100}{}}
+\newlabel{tab:discrete_continuous@cref}{{[table][1][13]13.1}{[1][107][]107}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {13.1}Actor-critic with neural networks}{107}{section.13.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {13.1.1}The same updates, as losses}{107}{subsection.13.1.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13.1}{\ignorespaces Two networks (left) or one network with a shared body and two heads (right).}}{108}{figure.caption.101}\protected@file@percent }
+\newlabel{fig:two_networks}{{13.1}{108}{Two networks (left) or one network with a shared body and two heads (right)}{figure.caption.101}{}}
+\newlabel{fig:two_networks@cref}{{[figure][1][13]13.1}{[1][107][]108}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {13.2}Three deep learning problems}{108}{section.13.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {13.2}{\ignorespaces The three deep learning problems of actor-critic methods.}}{108}{table.caption.102}\protected@file@percent }
+\newlabel{tab:dl_problems}{{13.2}{108}{The three deep learning problems of actor-critic methods}{table.caption.102}{}}
+\newlabel{tab:dl_problems@cref}{{[table][2][13]13.2}{[1][108][]108}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {13.3}A2C: advantage actor-critic}{109}{section.13.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{1. Many actors in parallel.}{109}{section*.103}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13.2}{\ignorespaces Many actors in parallel: different environments give less correlated data, without a replay buffer.}}{109}{figure.caption.104}\protected@file@percent }
+\newlabel{fig:parallel_envs}{{13.2}{109}{Many actors in parallel: different environments give less correlated data, without a replay buffer}{figure.caption.104}{}}
+\newlabel{fig:parallel_envs@cref}{{[figure][2][13]13.2}{[1][109][]109}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{2. Stay on-policy.}{109}{section*.105}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{3. Normalize the advantages.}{109}{section*.106}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{3. $n$-step or $\lambda $-returns.}{109}{section*.107}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {13.4}Reusing data}{110}{section.13.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {13.4.1}The surrogate objective}{111}{subsection.13.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {13.5}Trust regions: TRPO}{111}{section.13.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13.3}{\ignorespaces Two-action softmax: the same step $\Delta \boldsymbol  {\theta } = (0.5,-0.5)$ moves $\pi (\text  {right})$ from 0.5 to 0.73 (KL $= 0.12$) or from 0.998 to 0.999 (KL $= 0.0009$).}}{111}{figure.caption.108}\protected@file@percent }
+\newlabel{fig:close_in_theta}{{13.3}{111}{Two-action softmax: the same step $\Delta \boldsymbol {\theta } = (0.5,-0.5)$ moves $\pi (\text {right})$ from 0.5 to 0.73 (KL $= 0.12$) or from 0.998 to 0.999 (KL $= 0.0009$)}{figure.caption.108}{}}
+\newlabel{fig:close_in_theta@cref}{{[figure][3][13]13.3}{[1][111][]111}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{TRPO relaxed.}{112}{section*.109}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {13.6}PPO: proximal policy optimization}{112}{section.13.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13.4}{\ignorespaces Objective of one sample as a function of $r = \pi /\pi _{\text  {old}}$ ($\epsilon = 0.2$, $|\hat  {A}| = 1$): the PPO objective (green) is flat, with no gradient, only where the sample has already moved its probability by more than $\epsilon $ in the right direction.}}{113}{figure.caption.110}\protected@file@percent }
+\newlabel{fig:ppo_clip}{{13.4}{113}{Objective of one sample as a function of $r = \pi /\pi _{\text {old}}$ ($\epsilon = 0.2$, $|\hat {A}| = 1$): the PPO objective (green) is flat, with no gradient, only where the sample has already moved its probability by more than $\epsilon $ in the right direction}{figure.caption.110}{}}
+\newlabel{fig:ppo_clip@cref}{{[figure][4][13]13.4}{[1][113][]113}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Why the min?}{113}{section*.111}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Average vs sample.}{113}{section*.112}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13.5}{\ignorespaces Ratios $r_t$ of the samples of a batch: TRPO bounds the average change (left), PPO the change of every single sample (right).}}{113}{figure.caption.113}\protected@file@percent }
+\newlabel{fig:trpo_vs_ppo}{{13.5}{113}{Ratios $r_t$ of the samples of a batch: TRPO bounds the average change (left), PPO the change of every single sample (right)}{figure.caption.113}{}}
+\newlabel{fig:trpo_vs_ppo@cref}{{[figure][5][13]13.5}{[1][113][]113}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {13.6}{\ignorespaces Reusing data on the short corridor of Sutton \& Barto Example 13.1 with a large step size: 10 epochs per batch without clipping (red) keep jumping, PPO (green) learns smoothly.}}{114}{figure.caption.114}\protected@file@percent }
+\newlabel{fig:ppo_corridor}{{13.6}{114}{Reusing data on the short corridor of Sutton \& Barto Example 13.1 with a large step size: 10 epochs per batch without clipping (red) keep jumping, PPO (green) learns smoothly}{figure.caption.114}{}}
+\newlabel{fig:ppo_corridor@cref}{{[figure][6][13]13.6}{[1][114][]114}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {13.7}Summary}{114}{section.13.7}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {13.3}{\ignorespaces DQN, A2C and PPO.}}{115}{table.caption.115}\protected@file@percent }
+\newlabel{tab:dqn_a2c_ppo}{{13.3}{115}{DQN, A2C and PPO}{table.caption.115}{}}
+\newlabel{tab:dqn_a2c_ppo@cref}{{[table][3][13]13.3}{[1][114][]115}{}{}{}}
+\@setckpt{chapters/12_deep_actor_critic}{
+\setcounter{page}{116}
+\setcounter{equation}{0}
+\setcounter{enumi}{2}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{13}
+\setcounter{section}{7}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{6}
+\setcounter{table}{3}
+\setcounter{parentequation}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{20}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{141}
+\setcounter{float@type}{32}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{caption@flags}{2}
+\setcounter{continuedfloat}{0}
+\setcounter{tcbbreakpart}{1}
+\setcounter{tcblayer}{0}
+\setcounter{tcolorbox@number}{70}
+\setcounter{tcbrastercolumn}{1}
+\setcounter{tcbrasterrow}{1}
+\setcounter{tcbrasternum}{1}
+\setcounter{tcbraster}{0}
+\setcounter{lstnumber}{1}
+\setcounter{tcblisting}{0}
+\setcounter{subfigure}{0}
+\setcounter{subtable}{0}
+\setcounter{LT@tables}{1}
+\setcounter{LT@chunks}{4}
+\setcounter{tcb@cnt@esempio}{0}
+\setcounter{tcb@cnt@algobox}{2}
+\setcounter{tcb@cnt@defbox}{3}
+\setcounter{theorem}{0}
+\setcounter{lstlisting}{0}
+}

@@ -1,0 +1,303 @@
+% !TEX root = ../main.tex
+\chapter{Policy Gradient Methods}
+Up to now all the methods were \textbf{value-based}: we learn $\hat{q}(s,a,\mathbf{w})$ and derive the policy from it ($\varepsilon$-greedy). This requires $\max_a\hat{q}$ (few, discrete actions) and gives deterministic greedy policies. Moreover the policy can be much simpler than the value function: in Mountain Car (Sutton \& Barto Example 10.1) a very good policy is just ``push in the direction of the velocity'' (Figure~\ref{fig:mountain_car_policy}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.32\textwidth]{figures/chapter10/mountain_car_policy.png}
+    \caption{A simple and effective policy for Mountain Car: push in the direction of the velocity.}
+    \label{fig:mountain_car_policy}
+\end{figure}
+
+\section{Policy-based reinforcement learning}
+A crude taxonomy of model-free RL approaches:
+\begin{itemize}
+    \item \textbf{Value based:} learnt value function, implicit policy (e.g.\ $\varepsilon$-greedy);
+    \item \textbf{Policy based:} no value function, learnt policy;
+    \item \textbf{Actor-critic:} learnt value function and learnt policy.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\fill[gray!25] (0,0) circle (2);
+\fill[gray!25] (2.6,0) circle (2);
+\begin{scope}
+  \clip (0,0) circle (2);
+  \fill[gray!45] (2.6,0) circle (2);
+\end{scope}
+\draw[thick] (0,0) circle (2);
+\draw[thick] (2.6,0) circle (2);
+\node[font=\small\bfseries, blue!70!black] at (-0.2,1.0) {Value Function};
+\node[font=\small\bfseries, blue!70!black] at (3.1,0.9) {Policy};
+\node[font=\small\bfseries, red!70!black] at (-0.7,-0.3) {Value-Based};
+\node[font=\small\bfseries, red!70!black, align=center] at (1.3,-0.3) {Actor\\Critic};
+\node[font=\small\bfseries, red!70!black] at (3.3,-0.3) {Policy-Based};
+\end{tikzpicture}
+\caption{A crude taxonomy of model-free RL approaches.}
+\label{fig:pg_taxonomy}
+\end{figure}
+
+Policy-based approaches directly parametrize the policy and use data to find better parameters ($\pi$ must still be a probability distribution):
+\[
+\pi(a\mid s,\boldsymbol{\theta}) = \Pr\{A_t = a \mid S_t = s,\, \boldsymbol{\theta}_t = \boldsymbol{\theta}\}
+\]
+
+\paragraph{Pros:}
+\begin{itemize}
+    \item \textbf{better convergence properties}: with a continuous parameterization the action probabilities change smoothly with $\boldsymbol{\theta}$, whereas with $\varepsilon$-greedy they can change dramatically for an arbitrarily small change of the estimated values, if it changes the maximal action;
+    \item faster when the policy is simpler than $V$ or $Q$;
+    \item effective in high-dimensional or \textbf{continuous action spaces};
+    \item they can learn \textbf{stochastic policies} (value-based methods always involve a max).
+\end{itemize}
+\paragraph{Cons:}
+\begin{itemize}
+    \item they typically converge to a local rather than global optimum;
+    \item evaluating a policy is typically inefficient and has high variance.
+\end{itemize}
+
+\subsection{Why a stochastic policy?}
+In MDPs there is always an optimal deterministic policy. However:
+\begin{itemize}
+    \item in games against an opponent a deterministic choice can be exploited (in rock-paper-scissors the optimal policy, in the Nash equilibrium sense, is uniformly random);
+    \item in partially observable MDPs, or when the features used for approximation do not fully describe the state, different states can look the same (\textbf{state aliasing}) and the best representable policy may be stochastic.
+\end{itemize}
+In the tabular case the agent sees the full state (Markov) and a deterministic optimal policy always exists; with features the agent sees $\mathbf{x}(s)$, and aliasing is similar to partial observability. Value-based methods can also produce stochastic policies ($\varepsilon$-soft), but they are typically not optimal.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=9cm, y=0.05cm]
+\draw[->] (0,-100) -- (1.05,-100) node[right, font=\small] {$p = \pi(\text{right})$};
+\draw[->] (0,-100) -- (0,-5) node[above, font=\small] {$J(\boldsymbol{\theta}) = v_{\pi_{\boldsymbol{\theta}}}(S)$};
+\foreach \x in {0,0.2,0.4,0.6,0.8,1} \draw (\x,-100) -- (\x,-102) node[below, font=\scriptsize] {\x};
+\foreach \y in {-100,-80,-60,-40,-20} \draw (0,\y) -- (-0.01,\y) node[left, font=\scriptsize] {\y};
+\draw[thick, blue!70!black, domain=0.041:0.979, samples=150, smooth] plot (\x, {(2*\x-4)/(\x*(1-\x))});
+\fill (0.59,-11.66) circle (1.5pt) node[above, font=\scriptsize, align=center] {optimal stochastic policy\\$p \approx 0.59$};
+\fill (0.05,-82.1) circle (1.5pt) node[right, font=\scriptsize, align=left] {$\varepsilon$-greedy left\\($\varepsilon = 0.1$)};
+\fill (0.95,-44.2) circle (1.5pt) node[left, font=\scriptsize, align=right] {$\varepsilon$-greedy right\\($\varepsilon = 0.1$)};
+\end{tikzpicture}
+\caption{Short corridor with switched actions (Sutton \& Barto Example 13.1): all the states have the same features, so the policy is the same everywhere. The best value is reached by a stochastic policy, while $\varepsilon$-greedy can only choose between the two extremes.}
+\label{fig:corridor_jp}
+\end{figure}
+
+\section{Policy parameterization}
+We require the policy to be differentiable with respect to $\boldsymbol{\theta}$, with $\nabla_{\boldsymbol{\theta}}\pi(a\mid s,\boldsymbol{\theta})$ always finite.
+\begin{defbox}{Softmax policy}
+\[
+\pi(a\mid s,\boldsymbol{\theta}) = \frac{\exp\bigl(h(s,a,\boldsymbol{\theta})\bigr)}{\sum_b\exp\bigl(h(s,b,\boldsymbol{\theta})\bigr)}
+\]
+where $h(s,a,\boldsymbol{\theta})$ are parametrized numerical \textbf{preferences} (as in the gradient bandits), e.g.\ linear, $h(s,a,\boldsymbol{\theta}) = \boldsymbol{\theta}^\top\mathbf{x}(s,a)$, or computed by a neural network.
+\end{defbox}
+Whatever $\boldsymbol{\theta}$ is, the probabilities are positive and sum to 1: the policy is stochastic by construction.
+
+The softmax is one choice: everything that follows only needs $\nabla\ln\pi(a\mid s,\boldsymbol{\theta})$, so any form works if we can compute it (Table~\ref{tab:other_policies}). The requirements are differentiability in $\boldsymbol{\theta}$ and positive probability for the sampled actions; a deterministic policy $a = \mu(s,\boldsymbol{\theta})$ has no $\nabla\ln\pi$ and needs a different gradient.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}m{2.3cm}>{\raggedright\arraybackslash}m{1.7cm}>{\raggedright\arraybackslash}m{4.0cm}>{\raggedright\arraybackslash}m{5.0cm}}
+\toprule
+\textbf{Policy} & \textbf{Actions} & $\pi(a\mid s,\boldsymbol{\theta})$ & $\nabla\ln\pi(a\mid s,\boldsymbol{\theta})$ \\
+\midrule
+softmax, \newline linear preferences & discrete & $\dfrac{e^{\boldsymbol{\theta}^\top\mathbf{x}(s,a)}}{\sum_b e^{\boldsymbol{\theta}^\top\mathbf{x}(s,b)}}$ & $\mathbf{x}(s,a) - \sum_b\pi(b\mid s)\,\mathbf{x}(s,b)$ \\
+softmax, \newline network preferences $h$ & discrete & $\dfrac{e^{h(s,a,\boldsymbol{\theta})}}{\sum_b e^{h(s,b,\boldsymbol{\theta})}}$ & $\nabla h(s,a) - \sum_b\pi(b\mid s)\,\nabla h(s,b)$ \\
+Bernoulli & $a\in\{0,1\}$ & $p^a(1-p)^{1-a}$, \newline $p = 1/(1+e^{-\boldsymbol{\theta}^\top\mathbf{x}(s)})$ & $(a-p)\,\mathbf{x}(s)$ \\
+Gaussian \newline (S\&B §13.7) & continuous & $\mathcal{N}\bigl(a;\,\mu(s,\boldsymbol{\theta}),\,\sigma(s,\boldsymbol{\theta})^2\bigr)$ & $\boldsymbol{\theta}_\mu$: \; $\dfrac{a-\mu}{\sigma^2}\,\mathbf{x}_\mu(s)$ \newline $\boldsymbol{\theta}_\sigma$: \; $\Bigl(\dfrac{(a-\mu)^2}{\sigma^2} - 1\Bigr)\mathbf{x}_\sigma(s)$ \\
+Beta & $a\in(0,1)$ & $\mathrm{Beta}\bigl(a;\,\alpha(s,\boldsymbol{\theta}),\,\beta(s,\boldsymbol{\theta})\bigr)$ & closed form (libraries) \\
+\bottomrule
+\end{tabular}
+\caption{Policy parameterizations and their score functions. For the Gaussian, $\boldsymbol{\theta} = (\boldsymbol{\theta}_\mu, \boldsymbol{\theta}_\sigma)$ with $\mu = \boldsymbol{\theta}_\mu^\top\mathbf{x}_\mu(s)$ and $\sigma = \exp\bigl(\boldsymbol{\theta}_\sigma^\top\mathbf{x}_\sigma(s)\bigr)$; the score has one part for each.}
+\label{tab:other_policies}
+\end{table}
+
+\section{Objective functions}
+In value-based methods the policy is implicit (greedy with respect to $\hat{q}$) and is never scored directly. Here the policy itself is what we learn, so we need a single number $J(\boldsymbol{\theta})$ that says how good $\pi_{\boldsymbol{\theta}}$ is, and we \textbf{maximize} it. There are three common choices; each is a different definition of ``good''.
+
+\paragraph{Start value (episodic tasks).}
+\[
+J_1(\boldsymbol{\theta}) \doteq v_{\pi_{\boldsymbol{\theta}}}(s_0) = \E_{\pi_{\boldsymbol{\theta}}}[G_0]
+\]
+Every episode starts in $s_0$, so a good policy is one that collects a large return in one episode, on average. This is the objective used in the rest of the chapter (policy gradient theorem, REINFORCE).
+
+\paragraph{Average value (continuing tasks).}
+\[
+J_{avV}(\boldsymbol{\theta}) = \sum_s\mu(s)\,v_{\pi_{\boldsymbol{\theta}}}(s)
+\]
+A continuing task has no episodes and no start state, so $v(s_0)$ has no meaning. Instead we average the values of all states, each weighted by how often the agent is actually in it.
+
+\paragraph{Average reward per time-step.}
+\[
+J_{avR}(\boldsymbol{\theta}) = \sum_s\mu(s)\sum_a\pi(a\mid s,\boldsymbol{\theta})\,r(s,a)
+\]
+It is read from the inside out: $\sum_a\pi(a\mid s,\boldsymbol{\theta})\,r(s,a)$ is the expected \emph{immediate} reward in state $s$ (averaged over the actions the policy may choose), and the outer sum averages it over the states visited in the long run. $J_{avR}$ is therefore a \textbf{rate}: the reward the agent earns per step in the long run, with no returns and no discounting. For continuing tasks with discount $\gamma$ it is equivalent to the average value, since $J_{avV} = J_{avR}/(1-\gamma)$ (Sutton \& Barto §10.4): the two rank policies in the same way.
+
+\paragraph{The state distribution $\mu$.} $\mu(s)$ is the fraction of time the agent spends in $s$ when it follows $\pi_{\boldsymbol{\theta}}$ (the on-policy distribution, the same that weights $\overline{\mathrm{VE}}$ in the VFA chapter). It is ``not always easy to have'': it depends on $\boldsymbol{\theta}$ (a different policy visits different states) and on the unknown dynamics $p(s'\mid s,a)$, so in general it cannot be computed. In practice it is never computed: following $\pi_{\boldsymbol{\theta}}$, the visited states are samples from $\mu$.
+
+\paragraph{The same approach for every $J$.} The choice of $J$ decides what we optimize, not how: for all three the policy gradient theorem gives a gradient of the same form,
+\[
+\nabla J(\boldsymbol{\theta}) \propto \sum_s\mu(s)\sum_a q_\pi(s,a)\,\nabla\pi(a\mid s,\boldsymbol{\theta})
+\]
+(with the appropriate $\mu$ and $q_\pi$ for each case), so the algorithms are the same.
+
+\medskip
+
+Policy gradient algorithms search for a local maximum of $J(\boldsymbol{\theta})$ by \textbf{gradient ascent}:
+\[
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t + \alpha\,\nabla_{\boldsymbol{\theta}}J(\boldsymbol{\theta}_t), \qquad
+\nabla_{\boldsymbol{\theta}}J(\boldsymbol{\theta}) = \Bigl(\frac{\partial J(\boldsymbol{\theta})}{\partial\theta_1},\dots,\frac{\partial J(\boldsymbol{\theta})}{\partial\theta_n}\Bigr)^\top
+\]
+
+\paragraph{Why is $\nabla J(\boldsymbol{\theta})$ hard?} In prediction with VFA the gradient of $\overline{\mathrm{VE}}$ is turned into an update from experience with two tricks: the sum weighted by $\mu(s)$ is replaced by the visited state $S_t$ (following $\pi$ the states come with the right frequencies), and the unknown $v_\pi$ is replaced by a target. Here, instead, changing $\boldsymbol{\theta}$ changes both the actions we take and the states we visit: $\mu$ changes too, and how it changes depends on the unknown dynamics $p(s'\mid s,a)$. Moreover $J$ is not ``a prediction minus a target''. The solution is the policy gradient theorem.
+
+\section{The policy gradient theorem}
+\begin{theorem}[Policy gradient theorem]
+In the episodic case (proof in Sutton \& Barto §13.2; the proof is optional)
+\[
+\nabla J(\boldsymbol{\theta}) \propto \sum_s\mu(s)\sum_a q_\pi(s,a)\nabla\pi(a\mid s,\boldsymbol{\theta})
+\]
+\end{theorem}
+\paragraph{What the theorem says.} Read the formula from the inside out. For each action $a$, $\nabla\pi(a\mid s,\boldsymbol{\theta})$ is the direction in parameter space that makes $a$ more likely in $s$, and $q_\pi(s,a)$ says how good $a$ is: the gradient pushes up the probability of every action, more strongly the better the action. These pushes are added up over the states, each weighted by how often it is visited, $\mu(s)$.
+
+The important point is what is \emph{missing}: the gradient contains $\mu$ but \textbf{not its derivative}. We do not need to know how a change of $\boldsymbol{\theta}$ changes the visited states, which was the hard part. The formula is still not computable (it contains the unknown $\mu$ and $q_\pi$ and a sum over all actions), but now it can be estimated from experience.
+
+\paragraph{Estimating the gradient.} As in the VFA chapter we use \textbf{stochastic} gradient ascent: instead of the exact gradient we use an estimate $\widehat{\nabla J(\boldsymbol{\theta}_t)}$ (the hat means ``estimate of'', as in $\hat{v}$ and $\hat{q}$), computed from one step of experience, whose \textbf{expected value} is proportional to $\nabla J(\boldsymbol{\theta}_t)$:
+\[
+\boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t + \alpha\,\widehat{\nabla J(\boldsymbol{\theta}_t)}
+\]
+Each estimate is noisy, but it is correct on average, and the noise averages out over many updates. The estimate is obtained by removing, one at a time, the three things in the theorem that cannot be computed (Table~\ref{tab:vfa_vs_pg}); the first and the last are the same tricks already used in VFA:
+\begin{enumerate}
+    \item \textbf{The sum over all states weighted by $\mu$.} We do not know $\mu$, but we do not need it: following $\pi$, the states are visited exactly with frequencies $\mu$, so we drop the sum and use the state $S_t$ we are in. On average this gives the weighted sum.
+    \item \textbf{The sum over all actions.} This is the new problem of policy gradient (VFA has no sum over actions). The formula wants the contribution of every action, but at each step we take only one, $A_t \sim \pi$. We multiply and divide each term by $\pi(a\mid S_t,\boldsymbol{\theta})$: the sum becomes an average over actions drawn from $\pi$, and the action we took is a sample of it. The price is a \textbf{division by $\pi(A_t\mid S_t,\boldsymbol{\theta})$}: rarely chosen actions get a larger weight when they happen, which compensates for being sampled rarely. This division is where $\nabla\ln\pi = \nabla\pi/\pi$ comes from.
+    \item \textbf{The unknown true value $q_\pi(S_t,A_t)$.} We replace it with the return $G_t$ that actually followed, which is correct on average since $\E_\pi[G_t\mid S_t,A_t] = q_\pi(S_t,A_t)$ (in VFA, $v_\pi(S_t)$ was replaced by $G_t$ in the same way). Using the full return gives \textbf{REINFORCE}; using an estimate of $q_\pi$ gives the actor-critic methods.
+\end{enumerate}
+After the three steps, the estimate is $G_t\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$: everything in it is observed in the episode or computed from the policy.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{5.2cm}}
+\toprule
+ & \textbf{VFA prediction} \newline (already seen) & \textbf{Policy gradient} \\
+\midrule
+Exact direction of the update & $\sum_s\mu(s)\,[v_\pi(s) - \hat{v}(s)]\,\nabla\hat{v}(s)$ \newline (minus the gradient of $\overline{\mathrm{VE}}$) & $\sum_s\mu(s)\sum_a q_\pi(s,a)\,\nabla\pi(a\mid s,\boldsymbol{\theta})$ \newline (the gradient of $J$, up to a constant) \\
+\midrule
+1.\ Sum over states, weighted by the unknown $\mu$ & follow $\pi$ and use the visited state $S_t$ & same: follow $\pi$ and use the visited state $S_t$ \\
+2.\ Sum over all actions & not present & use the action taken, $A_t$, and divide by its probability $\pi(A_t\mid S_t,\boldsymbol{\theta})$ \\
+3.\ Unknown true value & $v_\pi(S_t)$ replaced by $G_t$ (or a TD target) & $q_\pi(S_t,A_t)$ replaced by $G_t$ \\
+\midrule
+Resulting update & $\mathbf{w} \leftarrow \mathbf{w} + \alpha\,[G_t - \hat{v}(S_t)]\,\nabla\hat{v}(S_t)$ & $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\,G_t\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$ \newline (REINFORCE) \\
+\bottomrule
+\end{tabular}
+\caption{From the exact gradient to an update from experience, in three steps: each row removes one thing that cannot be computed. VFA prediction (left, with $\hat{v}(s)$ short for $\hat{v}(s,\mathbf{w})$) is shown for comparison: steps 1 and 3 are the same tricks, step 2 is new.}
+\label{tab:vfa_vs_pg}
+\end{table}
+
+\section{REINFORCE: Monte Carlo policy gradient}
+The three steps above, written as equations. A sum weighted by $\mu$ is an expectation over the states visited following $\pi$,
+\[
+\textstyle\sum_s\mu(s)f(s) = \E_\pi[f(S_t)]
+\]
+so, starting from the theorem:
+\begin{align*}
+\nabla J(\boldsymbol{\theta}) &\propto \E_\pi\Bigl[\sum_a q_\pi(S_t,a)\nabla_{\boldsymbol{\theta}}\pi(a\mid S_t,\boldsymbol{\theta})\Bigr]
+&& \text{(step 1: states)} \\
+&= \E_\pi\Bigl[\sum_a\pi(a\mid S_t,\boldsymbol{\theta})\,q_\pi(S_t,a)\frac{\nabla_{\boldsymbol{\theta}}\pi(a\mid S_t,\boldsymbol{\theta})}{\pi(a\mid S_t,\boldsymbol{\theta})}\Bigr]
+&& \text{(step 2: }\times\,\pi/\pi\text{)} \\
+&= \E_\pi\Bigl[q_\pi(S_t,A_t)\frac{\nabla_{\boldsymbol{\theta}}\pi(A_t\mid S_t,\boldsymbol{\theta})}{\pi(A_t\mid S_t,\boldsymbol{\theta})}\Bigr]
+&& \text{(step 2: sample } A_t \sim \pi\text{)} \\
+&= \E_\pi\Bigl[G_t\frac{\nabla_{\boldsymbol{\theta}}\pi(A_t\mid S_t,\boldsymbol{\theta})}{\pi(A_t\mid S_t,\boldsymbol{\theta})}\Bigr]
+&& \text{(step 3: }\E_\pi[G_t\mid S_t,A_t] = q_\pi\text{)}
+\end{align*}
+Both $q_\pi$ and $\mu$ have been replaced with data coming from experience. The REINFORCE update (Williams, 1992) is
+\[
+\boldsymbol{\theta}_{t+1} \doteq \boldsymbol{\theta}_t + \alpha\,G_t\frac{\nabla\pi(A_t\mid S_t,\boldsymbol{\theta}_t)}{\pi(A_t\mid S_t,\boldsymbol{\theta}_t)}
+= \boldsymbol{\theta}_t + \alpha\,G_t\,\nabla_{\boldsymbol{\theta}}\ln\pi(A_t\mid S_t,\boldsymbol{\theta}_t)
+\]
+where $\nabla_{\boldsymbol{\theta}}\ln\pi$ is the \textbf{score function}. The update moves $\boldsymbol{\theta}$ in a direction that makes the action taken more likely:
+\begin{enumerate}
+    \item[(i)] \textbf{proportional to the return}, so the parameters move most towards the actions that yield the highest return;
+    \item[(ii)] \textbf{inversely proportional to the action probability}, otherwise frequently selected actions would be at an advantage (more updates in their direction) even if they do not yield the highest return.
+\end{enumerate}
+With linear preferences the score function is (Sutton \& Barto eq.~13.9)
+\[
+\nabla\ln\pi(a\mid s,\boldsymbol{\theta}) = \mathbf{x}(s,a) - \sum_b\pi(b\mid s,\boldsymbol{\theta})\,\mathbf{x}(s,b)
+\]
+i.e.\ the features of the action taken minus the average features under $\pi$ (the same formula as the gradient bandit, $\mathds{1}_{a=A} - \pi(a)$).
+
+\begin{algobox}{REINFORCE: Monte-Carlo Policy-Gradient Control (episodic) for $\pi_*$}
+\raggedright
+Input: a differentiable policy parameterization $\pi(a\mid s,\boldsymbol{\theta})$\\
+Algorithm parameter: step size $\alpha > 0$\\
+Initialize policy parameter $\boldsymbol{\theta}\in\R^{d'}$ (e.g., to $\mathbf{0}$)
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Generate an episode $S_0, A_0, R_1, \dots, S_{T-1}, A_{T-1}, R_T$, following $\pi(\cdot\mid\cdot,\boldsymbol{\theta})$\\
+\hspace*{1.5em}Loop for each step of the episode $t = 0, 1, \dots, T-1$:\\
+\hspace*{3em}$G \leftarrow \sum_{k=t+1}^{T}\gamma^{k-t-1}R_k$ \hfill $(G_t)$\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\gamma^t G\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$
+\end{algobox}
+It is a Monte Carlo (every-visit) method: no $V$ or $Q$ is involved. The returns are computed backwards, $G_t = R_{t+1} + \gamma G_{t+1}$.
+
+\paragraph{Why $\gamma^t$?} The objective is the value of the start state, $J(\boldsymbol{\theta}) = \E[R_1 + \gamma R_2 + \gamma^2R_3 + \dots]$. The action $A_t$ only affects $R_{t+1}, R_{t+2},\dots$, which in $J$ weigh $\gamma^tR_{t+1} + \gamma^{t+1}R_{t+2} + \dots = \gamma^tG_t$, so its contribution to the gradient is scaled by $\gamma^t$:
+\[
+\widehat{\nabla J(\boldsymbol{\theta})} = \sum_{t=0}^{T-1}\gamma^t\,G_t\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})
+\]
+Equivalently, discounting is like ending the episode with probability $1-\gamma$ at every step, and step $t$ is still ``alive'' with probability $\gamma^t$. With $\gamma = 1$ (as in the book's text) the factor disappears; many implementations drop it anyway, but then the update is not exactly $\nabla J$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/chapter10/gamma_t_weights.png}
+    \caption{Weight $\gamma^t$ of step $t$ in $J(\boldsymbol{\theta}) = v(s_0)$ for $\gamma = 0.9$.}
+    \label{fig:gamma_t_weights}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\textwidth]{figures/chapter10/corridor_reinforce_alpha.png}
+    \caption{REINFORCE with different step sizes on the short corridor of Sutton \& Barto Example 13.1.}
+    \label{fig:corridor_reinforce_alpha}
+\end{figure}
+
+REINFORCE is unbiased but, as all Monte Carlo methods, it has \textbf{high variance}: unstable and slow learning. When all the returns are negative, every action taken becomes less likely, even in the best possible episode: in expectation the update is correct, but a single episode can push in the wrong direction.
+
+\paragraph{Whitening \optbegin} A common practical fix is to normalize the returns of the episode, $G^*_t = (G_t - \bar{G})/\sigma_G$, and use $G^*_t$ in place of $G_t$. Subtracting the mean is a crude baseline (the reference is the episode itself, not what is expected from each state), dividing by $\sigma_G$ an adaptive step size. \optend
+
+\section{REINFORCE with baseline}
+The principled fix is to subtract a \textbf{baseline} $b(s)$ that does not depend on the action:
+\[
+\boldsymbol{\theta}_{t+1} \doteq \boldsymbol{\theta}_t + \alpha\bigl(G_t - b(S_t)\bigr)\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta}_t)
+\]
+The expected update does not change (no bias), since
+\[
+\sum_a b(s)\nabla\pi(a\mid s,\boldsymbol{\theta}) = b(s)\nabla\sum_a\pi(a\mid s,\boldsymbol{\theta}) = b(s)\nabla1 = 0
+\]
+while the variance is reduced. A natural choice is an estimate of the state value, $b(S_t) = \hat{v}(S_t,\mathbf{w})$, learned with a method of the course (e.g.\ Monte Carlo): $G_t - \hat{v}(S_t,\mathbf{w})$ says whether the episode was better or worse than expected from $S_t$. The baseline cannot be $\hat{q}(S_t,A_t)$, because it depends on the action ($G_t - \hat{q}$ would be zero on average).
+
+\begin{algobox}{REINFORCE with Baseline (episodic), for estimating $\pi_{\boldsymbol{\theta}} \approx \pi_*$}
+\raggedright
+Input: a differentiable policy parameterization $\pi(a\mid s,\boldsymbol{\theta})$\\
+Input: a differentiable state-value function parameterization $\hat{v}(s,\mathbf{w})$\\
+Algorithm parameters: step sizes $\alpha^{\boldsymbol{\theta}} > 0$, $\alpha^{\mathbf{w}} > 0$\\
+Initialize policy parameter $\boldsymbol{\theta}\in\R^{d'}$ and state-value weights $\mathbf{w}\in\R^d$ (e.g., to $\mathbf{0}$)
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Generate an episode $S_0, A_0, R_1, \dots, S_{T-1}, A_{T-1}, R_T$, following $\pi(\cdot\mid\cdot,\boldsymbol{\theta})$\\
+\hspace*{1.5em}Loop for each step of the episode $t = 0, 1, \dots, T-1$:\\
+\hspace*{3em}$G \leftarrow \sum_{k=t+1}^{T}\gamma^{k-t-1}R_k$ \hfill $(G_t)$\\
+\hspace*{3em}$\delta \leftarrow G - \hat{v}(S_t,\mathbf{w})$\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S_t,\mathbf{w})$\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}\gamma^t\delta\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})$
+\end{algobox}
+There are two sets of parameters: $\mathbf{w}$ learns how good the states are, $\boldsymbol{\theta}$ learns what to do.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\textwidth]{figures/chapter10/corridor_baseline.png}
+    \caption{REINFORCE vs REINFORCE with baseline on the short corridor of Sutton \& Barto Example 13.1: the baseline makes learning much faster.}
+    \label{fig:corridor_baseline}
+\end{figure}

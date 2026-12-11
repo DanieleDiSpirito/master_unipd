@@ -1,0 +1,350 @@
+% !TEX root = ../main.tex
+\chapter{Actor-Critic Methods}
+Value-based methods learn $V$ or $Q$ and derive the policy from them; policy-based methods learn the policy $\pi(a\mid s,\boldsymbol{\theta})$ directly. \textbf{Actor-critic} methods are in the middle (Figure~\ref{fig:pg_taxonomy}): they learn together a policy, the \textbf{actor}, and a value function, the \textbf{critic}.
+
+\section{From REINFORCE to actor-critic}
+REINFORCE with baseline learns both a policy ($\boldsymbol{\theta}$) and a value function ($\mathbf{w}$), but for the book (Sutton \& Barto §13.5) it is \textbf{not} an actor-critic: $\hat{v}$ is used only as a baseline for the state being updated and never to \textbf{bootstrap} (update an estimate from another estimate). The target is still the full return $G_t$, so it is a Monte Carlo method, with the same problems that TD solved for value-based methods:
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{4.2cm}p{4.2cm}p{4.8cm}}
+\toprule
+\textbf{Problem of REINFORCE} & \textbf{Seen in value-based methods} & \textbf{How it was solved} \\
+\midrule
+it waits for the end of the episode ($G_t$ needs all the rewards) & Monte Carlo prediction and control & TD: an update at every step \\
+high variance ($G_t$ sums many random rewards) & Monte Carlo vs TD & bootstrap: $R + \gamma V(S')$ has a single random reward \\
+only episodic tasks, slow credit assignment & Monte Carlo needs complete episodes & TD works online, also without episodes; $n$-step and $\lambda$ in between \\
+\bottomrule
+\end{tabular}
+\caption{The three problems of REINFORCE.}
+\label{tab:reinforce_problems}
+\end{table}
+
+The same fix works here: \textbf{bootstrap with the learned value function}, i.e.\ judge every move right away with one real reward and the value of the next state, as in TD.
+
+\section{Actor-critic}
+\begin{itemize}
+    \item The \textbf{actor} is the policy $\pi(a\mid s,\boldsymbol{\theta})$: it acts and improves the policy (control).
+    \item The \textbf{critic} is the value function $\hat{v}(s,\mathbf{w})$: it evaluates the current policy (prediction), as in the TD and VFA chapters.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, very thick, rounded corners=3pt, minimum width=3.2cm, minimum height=1.5cm, align=center, font=\small},
+    arr/.style={-{Latex[length=2.5mm]}, very thick}
+]
+\node[box, draw=blue!60!black, fill=blue!8] (A) at (0,3) {\textbf{\textcolor{blue!60!black}{ACTOR}}\\[2pt]the policy $\pi(a\mid s,\boldsymbol{\theta})$};
+\node[box, draw=green!50!black, fill=green!8] (C) at (9.6,3) {\textbf{\textcolor{green!40!black}{CRITIC}}\\[2pt]the value $\hat{v}(s,\mathbf{w})$};
+\node[box, draw=gray!70, fill=gray!10] (E) at (4.8,0) {\textbf{\textcolor{gray!70!black}{ENVIRONMENT}}};
+\draw[arr, green!50!black] (C.west) -- node[above, font=\small\bfseries] {``better or worse than expected?''} node[below, font=\small] {$\delta = R + \gamma\hat{v}(S') - \hat{v}(S)$} (A.east);
+\draw[arr, blue!60!black] (A.south) to[bend right=20] node[above right, font=\small\bfseries, pos=0.55] {action $A$} (E.west);
+\draw[arr, gray!70!black] (E.east) to[bend right=20] node[above left, font=\small\bfseries, pos=0.45, align=right] {reward $R$,\\next state $S'$} (C.south);
+\node[font=\scriptsize, blue!60!black, align=center] at (0,0.6) {$\delta > 0$: action\\more likely\\$\delta < 0$: less likely};
+\node[font=\scriptsize, green!40!black, align=center] at (10,0.6) {the critic learns\\with TD};
+\end{tikzpicture}
+\caption{The actor-critic architecture.}
+\label{fig:actor_critic}
+\end{figure}
+
+\subsection{The one-step actor-critic}
+REINFORCE with baseline updates at the end of the episode,
+\[
+\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})
+\]
+while the \textbf{one-step actor-critic} (D.\ Silver: TD actor-critic) replaces $G_t$ with the one-step return and updates at every step:
+\[
+\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\underbrace{\bigl(R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})\bigr)}_{\delta_t}\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})
+\]
+\begin{defbox}{TD error as the critic's judgement}
+\[
+\delta_t \doteq \underbrace{R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w})}_{\text{what happened}} - \underbrace{\hat{v}(S_t,\mathbf{w})}_{\text{what the critic expected}}
+\]
+\end{defbox}
+We gain online learning, also for continuing tasks, and much lower variance; the price is some bias, since $\hat{v}$ is only an estimate. It is the Monte Carlo vs TD trade-off again.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{lll}
+\toprule
+ & \textbf{REINFORCE with baseline (MC)} & \textbf{One-step actor-critic (TD)} \\
+\midrule
+signal for the actor & $G_t - \hat{v}(S_t,\mathbf{w})$ & $R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})$ \\
+made of & all the rewards until the end & one reward + the critic's estimate \\
+when & end of the episode & every step, online \\
+continuing tasks & no & yes \\
+bias & none & some \\
+variance & high & low \\
+needs a good critic? & no (any baseline is fine) & yes: the actor follows the critic \\
+\bottomrule
+\end{tabular}
+\caption{Monte Carlo vs TD for the actor.}
+\label{tab:mc_vs_td_ac}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/chapter11/variance_measured.png}
+    \caption{Distribution of the signal that multiplies $\nabla\ln\pi$, with exact values, on the short corridor of Sutton \& Barto Example 13.1: $G_t - v(S_t)$ (left) vs $\delta_t$ (right). Both are centred on zero, but $\delta$ has about a third of the spread.}
+    \label{fig:variance_measured}
+\end{figure}
+
+\begin{algobox}{One-step Actor-Critic (episodic), for estimating $\pi_{\boldsymbol{\theta}} \approx \pi_*$}
+\raggedright
+Input: a differentiable policy parameterization $\pi(a\mid s,\boldsymbol{\theta})$ \hfill (the actor)\\
+Input: a differentiable state-value function parameterization $\hat{v}(s,\mathbf{w})$ \hfill (the critic)\\
+Algorithm parameters: step sizes $\alpha^{\boldsymbol{\theta}} > 0$, $\alpha^{\mathbf{w}} > 0$\\
+Initialize policy parameter $\boldsymbol{\theta}\in\R^{d'}$ and state-value weights $\mathbf{w}\in\R^d$ (e.g., to $\mathbf{0}$)
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Initialize $S$ (first state of the episode)\\
+\hspace*{1.5em}$I \leftarrow 1$\\
+\hspace*{1.5em}Loop while $S$ is not terminal (for each time step):\\
+\hspace*{3em}$A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$\\
+\hspace*{3em}Take action $A$, observe $S', R$\\
+\hspace*{3em}$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$ \hfill (if $S'$ is terminal, then $\hat{v}(S',\mathbf{w}) \doteq 0$)\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S,\mathbf{w})$ \hfill (critic: semi-gradient TD(0))\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\,\delta\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$ \hfill (actor: policy gradient)\\
+\hspace*{3em}$I \leftarrow \gamma I$ \hfill ($I = \gamma^t$)\\
+\hspace*{3em}$S \leftarrow S'$
+\end{algobox}
+No episode is generated in advance: we act and learn at every step. The same $\delta$ feeds both updates: the critic learns to predict (semi-gradient TD(0)), the actor learns to act (the REINFORCE update with $\delta$ in place of $G$). The actor is only as good as its critic: a critic that knows nothing gives the same signal to every action. The critic and the actor may also use different information: in \emph{asymmetric actor-critic} the critic receives the full state (e.g.\ in simulation), the actor only what it will observe in the real world (Pinto et al., 2018).
+
+\paragraph{Where is $\gamma^t$?} In every policy-based box the actor's update at step $t$ is weighted by $\gamma^t$: written explicitly in REINFORCE and REINFORCE with baseline ($\alpha\gamma^tG\,\nabla\ln\pi$), as $I$ in all the actor-critic boxes ($I \leftarrow 1$ at the start of the episode, $I \leftarrow \gamma I$ after every step; with traces, $I$ weights each score when it enters the actor's trace). It is a weight, not a normalization: $J(\boldsymbol{\theta}) = v_\pi(s_0)$ is seen from the start, so what happens at step $t$ counts $\gamma^t$. The formulas written in the text of the book (and here, e.g.\ the one-step update above) assume $\gamma = 1$ and omit it, while the boxes are general. Deep RL implementations usually drop it: the update is then not exactly $\nabla J$, but it works well in practice.
+
+\subsection{Who should learn faster?}
+Actor and critic have two step sizes, $\alpha^{\boldsymbol{\theta}}$ and $\alpha^{\mathbf{w}}$. Since the actor needs a reliable judge, the rule of thumb is a \textbf{critic faster than the actor}, $\alpha^{\mathbf{w}} > \alpha^{\boldsymbol{\theta}}$; an actor that is too fast becomes unstable. The guideline is backed by the theory of two time-scale stochastic approximation (Konda \& Tsitsiklis, 2000): the critic, on the faster time-scale, sees an almost fixed policy and can track its value.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.65\textwidth]{figures/chapter11/step_sizes.png}
+    \caption{One-step actor-critic on the short corridor: average reward in the first 200 episodes as a function of the actor step size, for different critic step sizes (darker = faster critic).}
+    \label{fig:step_sizes}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter11/fair_comparison.png}
+    \caption{REINFORCE, REINFORCE with baseline and one-step actor-critic on the short corridor and on a longer one, each with its best step sizes. With long episodes REINFORCE must wait for the end of every episode, while actor-critic learns during the episode.}
+    \label{fig:fair_comparison}
+\end{figure}
+
+\section{QAC and the advantage function}
+The policy gradient theorem needs $q_\pi(S_t,A_t)$,
+\[
+\nabla J(\boldsymbol{\theta}) \propto \E_\pi\bigl[\,q_\pi(S_t,A_t)\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})\bigr]
+\]
+while our critic estimates $v_\pi(s)$. Since we are learning a critic anyway, it can learn $\hat{q}(s,a,\mathbf{w})$ directly and put it in place of $q_\pi$ (\textbf{QAC}).
+
+\begin{algobox}{QAC: actor-critic with a q-critic}
+\raggedright
+Input: $\pi(a\mid s,\boldsymbol{\theta})$ and $\hat{q}(s,a,\mathbf{w})$, differentiable; step sizes $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize $S$; \; $A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$; \; $I \leftarrow 1$\\
+\hspace*{1.5em}Loop for each step of the episode:\\
+\hspace*{3em}Take action $A$, observe $R, S'$; \; $A' \sim \pi(\cdot\mid S',\boldsymbol{\theta})$\\
+\hspace*{3em}$\delta \leftarrow R + \gamma\hat{q}(S',A',\mathbf{w}) - \hat{q}(S,A,\mathbf{w})$ \hfill (critic: SARSA-style TD(0))\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\,\hat{q}(S,A,\mathbf{w})\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$ \hfill (actor: $\hat{q}$ in place of $q_\pi$)\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{q}(S,A,\mathbf{w})$ \hfill (linear: $\nabla\hat{q} = \mathbf{x}(S,A)$)\\
+\hspace*{3em}$I \leftarrow \gamma I$; \; $S \leftarrow S'$; \; $A \leftarrow A'$
+\end{algobox}
+As in SARSA, the next action $A'$ is chosen before the update, and as in all the boxes the actor's update at step $t$ is weighted by $I = \gamma^t$. QAC uses $\hat{q}(S,A)$ without a baseline: if all the action values are negative, every action taken is pushed down (the better ones only a bit less), the same problem of $G_t$ in REINFORCE. Subtracting the baseline $v(S)$ leaves the average update unchanged (no bias), but each single sample now points the right way: sampling the better action makes it more likely, sampling the worse one makes it less likely. Same mean, much less variance.
+
+The baseline to subtract from $q_\pi$ is the value of the state:
+\begin{defbox}{Advantage function}
+\[
+A_\pi(s,a) \doteq q_\pi(s,a) - v_\pi(s)
+\]
+How much better action $a$ is than the average action in $s$ under $\pi$: $A > 0$ makes the action more likely, $A < 0$ less likely.
+\end{defbox}
+For any policy the advantages average to zero,
+\[
+\sum_a\pi(a\mid s)\,A_\pi(s,a) = \sum_a\pi(a\mid s)\,q_\pi(s,a) - v_\pi(s) = 0
+\]
+so some actions are above the average of $\pi$ ($A > 0$) and some below ($A < 0$): this is the signal the actor follows. For an optimal policy instead
+\[
+A_*(s,a) = q_*(s,a) - v_*(s) \le 0 \;\text{ for every action}, \qquad = 0 \;\text{ for the actions chosen by } \pi_*
+\]
+i.e.\ no action is better than the optimal policy.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.45\textwidth]{figures/chapter11/advantage_bars.png}
+    \caption{The advantage: $v(s) = \sum_a\pi(a\mid s)\,q(s,a)$ is the average of the action values, and the advantage of each action is its distance from it.}
+    \label{fig:advantage_bars}
+\end{figure}
+
+Using the advantage requires both $q$ and $v$, i.e.\ two critics:
+\begin{algobox}{Advantage actor-critic (two critics, episodic)}
+\raggedright
+Input: $\pi(a\mid s,\boldsymbol{\theta})$, $\hat{q}(s,a,\mathbf{w}_q)$, $\hat{v}(s,\mathbf{w}_v)$, differentiable; step sizes $\alpha^{\boldsymbol{\theta}}, \alpha^q, \alpha^v > 0$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize $S$; \; $A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$; \; $I \leftarrow 1$\\
+\hspace*{1.5em}Loop while $S$ is not terminal:\\
+\hspace*{3em}Take action $A$, observe $R, S'$; \; $A' \sim \pi(\cdot\mid S',\boldsymbol{\theta})$\\
+\hspace*{3em}$\delta_q \leftarrow R + \gamma\hat{q}(S',A',\mathbf{w}_q) - \hat{q}(S,A,\mathbf{w}_q)$ \hfill (critic 1: $\hat{q}$, SARSA)\\
+\hspace*{3em}$\delta_v \leftarrow R + \gamma\hat{v}(S',\mathbf{w}_v) - \hat{v}(S,\mathbf{w}_v)$ \hfill (critic 2: $\hat{v}$, TD(0))\\
+\hspace*{3em}$\mathbf{w}_q \leftarrow \mathbf{w}_q + \alpha^q\delta_q\nabla\hat{q}(S,A,\mathbf{w}_q)$; \; $\mathbf{w}_v \leftarrow \mathbf{w}_v + \alpha^v\delta_v\nabla\hat{v}(S,\mathbf{w}_v)$\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\bigl(\hat{q}(S,A,\mathbf{w}_q) - \hat{v}(S,\mathbf{w}_v)\bigr)\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$ \hfill (actor)\\
+\hspace*{3em}$I \leftarrow \gamma I$; \; $S \leftarrow S'$; \; $A \leftarrow A'$
+\end{algobox}
+The baseline $\hat{v}$ fixes the signs of QAC and lowers the variance, but two critics mean more parameters and more sources of error.
+
+\subsection{The TD error estimates the advantage}
+With the true $v_\pi$, the TD error $\delta_t = R_{t+1} + \gamma v_\pi(S_{t+1}) - v_\pi(S_t)$ is an \textbf{unbiased estimate of the advantage}:
+\begin{align*}
+\E\bigl[\delta_t \mid S_t = s, A_t = a\bigr] &= \E\bigl[R_{t+1} + \gamma v_\pi(S_{t+1}) \mid s,a\bigr] - v_\pi(s) \\
+&= q_\pi(s,a) - v_\pi(s) = A_\pi(s,a)
+\end{align*}
+hence
+\[
+\nabla J(\boldsymbol{\theta}) \propto \E_\pi\bigl[\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})\,A_\pi(S_t,A_t)\bigr] = \E_\pi\bigl[\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})\,\delta_t\bigr]
+\]
+In practice we use the critic, $\delta_t = R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$, with a single set of critic parameters and no need for $A'$: the one-step actor-critic \emph{is} an advantage actor-critic with $\delta$ as the advantage estimate. This is why it performs as well as the version with two critics (QAC + baseline). The same algorithm, $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha I\delta\,\nabla\ln\pi$ with one critic $\hat{v}$, is reached by two roads (Figure~\ref{fig:two_roads}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, thick, rounded corners=3pt, minimum width=3.6cm, minimum height=0.95cm, align=center, font=\small},
+    arr/.style={-{Latex[length=2.5mm]}, thick}
+]
+\node[box, draw=gray!70!black, fill=gray!10, minimum width=7cm] (T) at (0,4.7) {policy gradient theorem: $\nabla J \propto \E_\pi\bigl[q_\pi(S_t,A_t)\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})\bigr]$};
+\node[box, draw=red!60!black, fill=red!6] (R) at (-3.4,2.6) {\textbf{REINFORCE}\\$q_\pi \to G_t$};
+\node[box, draw=red!60!black, fill=red!6] (RB) at (-3.4,1.0) {\textbf{REINFORCE with baseline}\\$G_t - \hat{v}(S_t)$};
+\node[box, draw=green!50!black, fill=green!6] (Q) at (3.4,2.6) {\textbf{QAC}\\$q_\pi \to \hat{q}(S_t,A_t,\mathbf{w})$};
+\node[box, draw=green!50!black, fill=green!6] (QB) at (3.4,1.0) {\textbf{QAC + baseline}\\$\hat{q} - \hat{v}$, two critics};
+\node[box, draw=blue!60!black, fill=blue!6, minimum width=6.4cm] (AC) at (0,-0.7) {\textbf{one-step actor-critic = advantage actor-critic}\\$\delta_t = R_{t+1} + \gamma\hat{v}(S_{t+1}) - \hat{v}(S_t)$};
+\draw[arr, red!60!black] (T.south) ++(-1,0) -- node[above left, font=\scriptsize] {sample it (MC)} (R.north);
+\draw[arr, green!50!black] (T.south) ++(1,0) -- node[above right, font=\scriptsize] {learn it (a critic)} (Q.north);
+\draw[arr, red!60!black] (R) -- node[right, font=\scriptsize] {$-\hat{v}(S_t)$: baseline} (RB);
+\draw[arr, green!50!black] (Q) -- node[left, font=\scriptsize] {$-\hat{v}(S_t)$: advantage} (QB);
+\draw[arr, red!60!black] (RB.south) -- node[left, font=\scriptsize, pos=0.35] {bootstrap: $G_t \to R + \gamma\hat{v}(S')$} (AC.north west);
+\draw[arr, green!50!black] (QB.south) -- node[right, font=\scriptsize, pos=0.35] {$\delta$ estimates $\hat{q}-\hat{v}$ (drop $\hat{q}$)} (AC.north east);
+\end{tikzpicture}
+\caption{Two roads to the same algorithm: from REINFORCE with baseline by bootstrapping (left), from QAC by adding the baseline and estimating the advantage with $\delta$ (right).}
+\label{fig:two_roads}
+\end{figure}
+
+\section{Time-scales and eligibility traces}
+There are two kinds of time-scale:
+\begin{enumerate}
+    \item \textbf{how far ahead the target looks}: Monte Carlo (end of the episode), TD(0) (one step), $n$-step / TD($\lambda$) in between. It is a choice of the method, both for the critic and for the actor;
+    \item \textbf{how fast they learn}: the step sizes $\alpha^{\mathbf{w}}$ and $\alpha^{\boldsymbol{\theta}}$ (critic faster than actor).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm]
+\draw[{Latex[length=3mm]}-{Latex[length=3mm]}, very thick, gray!70!black] (-0.5,0) -- (12,0);
+\foreach \x/\name/\sub in {1.5/Monte Carlo/{target $G_t$\\(REINFORCE with baseline)}, 5.75/{$n$-step / $\lambda$-return}/{eligibility traces\\(actor-critic with traces)}, 10/one-step TD/{target $R + \gamma\hat{v}(S')$\\(one-step actor-critic)}}{
+  \fill[green!50!black] (\x,0) circle (5pt);
+  \node[font=\small\bfseries, green!40!black] at (\x,0.6) {\name};
+  \node[font=\scriptsize, align=center] at (\x,-0.8) {\sub};
+}
+\node[font=\small\bfseries, red!70!black] at (2.2,1.4) {no bias, high variance, wait for the end};
+\node[font=\small\bfseries, green!40!black] at (9.4,1.4) {some bias, low variance, online};
+\end{tikzpicture}
+\caption{How far ahead the target looks.}
+\label{fig:critic_timescale}
+\end{figure}
+
+The critic can use any prediction method of the course. For the actor:
+\begin{align*}
+\text{Monte Carlo:} \quad & \Delta\boldsymbol{\theta} = \alpha\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) \\
+\text{TD(0):} \quad & \Delta\boldsymbol{\theta} = \alpha\bigl(R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})\bigr)\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) \\
+\text{TD($\lambda$), forward:} \quad & \Delta\boldsymbol{\theta} = \alpha\bigl(G^\lambda_t - \hat{v}(S_t,\mathbf{w})\bigr)\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) \\
+\text{TD($\lambda$), backward:} \quad & \mathbf{E}^{\boldsymbol{\theta}} \leftarrow \gamma\lambda\mathbf{E}^{\boldsymbol{\theta}} + \nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta}), \qquad \Delta\boldsymbol{\theta} = \alpha\,\delta_t\,\mathbf{E}^{\boldsymbol{\theta}}
+\end{align*}
+The backward view is online and works for incomplete episodes.
+
+\begin{algobox}{Actor-Critic with Eligibility Traces (episodic), for estimating $\pi_{\boldsymbol{\theta}} \approx \pi_*$}
+\raggedright
+Input: a differentiable policy parameterization $\pi(a\mid s,\boldsymbol{\theta})$ and state-value function parameterization $\hat{v}(s,\mathbf{w})$\\
+Parameters: trace-decay rates $\lambda^{\boldsymbol{\theta}}, \lambda^{\mathbf{w}} \in [0,1]$; step sizes $\alpha^{\boldsymbol{\theta}} > 0$, $\alpha^{\mathbf{w}} > 0$\\
+Initialize $\boldsymbol{\theta}$ and $\mathbf{w}$ (e.g., to $\mathbf{0}$)
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Initialize $S$; \; $\mathbf{E}^{\mathbf{w}} \leftarrow \mathbf{0}$; \; $\mathbf{E}^{\boldsymbol{\theta}} \leftarrow \mathbf{0}$; \; $I \leftarrow 1$\\
+\hspace*{1.5em}Loop while $S$ is not terminal (for each time step):\\
+\hspace*{3em}$A \sim \pi(\cdot\mid S,\boldsymbol{\theta})$; \; take action $A$, observe $S', R$\\
+\hspace*{3em}$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$ \hfill (if $S'$ is terminal, then $\hat{v}(S',\mathbf{w}) \doteq 0$)\\
+\hspace*{3em}$\mathbf{E}^{\mathbf{w}} \leftarrow \gamma\lambda^{\mathbf{w}}\mathbf{E}^{\mathbf{w}} + \nabla\hat{v}(S,\mathbf{w})$ \hfill (critic: TD($\lambda$))\\
+\hspace*{3em}$\mathbf{E}^{\boldsymbol{\theta}} \leftarrow \gamma\lambda^{\boldsymbol{\theta}}\mathbf{E}^{\boldsymbol{\theta}} + I\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$ \hfill (actor: one trace per policy weight)\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\mathbf{E}^{\mathbf{w}}$\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}\delta\,\mathbf{E}^{\boldsymbol{\theta}}$\\
+\hspace*{3em}$I \leftarrow \gamma I$; \; $S \leftarrow S'$
+\end{algobox}
+There is one trace per weight, for the critic and for the actor, both reset at the start of every episode. Both updates use $\delta$ times their trace: a good surprise also reinforces the recent past actions. With $\lambda = 0$ we get the one-step actor-critic, with $\lambda$ close to 1 we approach Monte Carlo.
+
+The two trace-decay rates are independent knobs, and the book gives no rule for them. A sensible start is \textbf{critic TD($\lambda$) + actor TD(0)}:
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{3.2cm}p{5cm}p{5cm}}
+\toprule
+ & \textbf{Critic} & \textbf{Actor} \\
+\midrule
+how fast (step size) & faster: $\alpha^{\mathbf{w}} > \alpha^{\boldsymbol{\theta}}$ & slower: it follows a judge that is already reasonable \\
+how far back (trace) & $\lambda^{\mathbf{w}} > 0$: carries the rewards back to earlier states & $\lambda^{\boldsymbol{\theta}} = 0$ is a good start: $\delta$ already sums up the future \\
+\bottomrule
+\end{tabular}
+\caption{Actor and critic: a guideline.}
+\label{tab:ac_guideline}
+\end{table}
+
+The critic does the long-range work; if it is good, $\delta$ already sums up the future and the actor can be judged move by move ($\lambda^{\boldsymbol{\theta}} = 0$). A $\lambda^{\boldsymbol{\theta}} > 0$ is needed when the rewards are delayed and the critic is still poor: then $\delta$ alone cannot credit the earlier moves.
+
+\section{The big picture}
+All the policy gradient algorithms follow the theorem $\nabla J(\boldsymbol{\theta}) \propto \E_\pi\bigl[\,?\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})\bigr]$ with $? = q_\pi(S_t,A_t)$, and differ in what they use in its place:
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Algorithm} & \textbf{In place of $q_\pi(S_t,A_t)$} & \textbf{Learns} & \textbf{Updates} \\
+\midrule
+REINFORCE & $G_t$ & $\pi$ & end of episode \\
+REINFORCE with baseline & $G_t - \hat{v}(S_t)$ & $\pi$, $\hat{v}$ & end of episode \\
+\midrule
+one-step AC = advantage AC & $R_{t+1} + \gamma\hat{v}(S_{t+1}) - \hat{v}(S_t)$ & $\pi$, $\hat{v}$ & every step \\
+QAC & $\hat{q}(S_t,A_t)$ & $\pi$, $\hat{q}$ & every step \\
+QAC + baseline (two critics) & $\hat{q}(S_t,A_t) - \hat{v}(S_t)$ & $\pi$, $\hat{q}$, $\hat{v}$ & every step \\
+\bottomrule
+\end{tabular}
+\caption{Policy gradient algorithms: the first two are Monte Carlo methods, the others are actor-critic methods, where the critic bootstraps.}
+\label{tab:five_algorithms}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{p{3cm}p{2.6cm}p{2cm}p{2.9cm}p{2.4cm}}
+\toprule
+\textbf{Method} & \textbf{Learns} & \textbf{Acting} & \textbf{Target} & \textbf{Actions} \\
+\midrule
+Monte Carlo control & $q$ (table) & $\varepsilon$-greedy & $G_t$ & discrete \\
+SARSA, Q-learning & $q$ (table or $\hat{q}$) & $\varepsilon$-greedy & one-step TD & discrete \\
+DQN & $\hat{q}$ (deep network) & $\varepsilon$-greedy & Q-learning, replay, $\mathbf{w}^-$ & discrete, few \\
+REINFORCE (+ baseline) & $\pi$ (+ $\hat{v}$) & sample from $\pi$ & $G_t$ ($-\,\hat{v}$) & discrete or continuous \\
+actor-critic & $\pi$ and $\hat{v}$ & sample from $\pi$ & one-step TD, or $\lambda$ & discrete or continuous \\
+\bottomrule
+\end{tabular}
+\caption{Value-based methods derive the policy from $q$, policy-based methods learn $\pi$, actor-critic methods learn both and the critic bootstraps.}
+\label{tab:big_picture}
+\end{table}
+
+\paragraph{Modern methods \optbegin} The one-step actor-critic with $n$-step returns and deep networks becomes A2C/A3C (Mnih et al., 2016; many actors in parallel), and PPO (Schulman et al., 2017) limits how much the policy changes at each update, so that each batch can be reused: both are the subject of the next chapter. For continuous actions, DDPG (Lillicrap et al., 2016) uses a deterministic actor with a $\hat{q}$ critic, replay buffer and target networks, and SAC (Haarnoja et al., 2018) a stochastic actor with an entropy bonus for exploration: they are covered in the chapter on continuous actions. \optend

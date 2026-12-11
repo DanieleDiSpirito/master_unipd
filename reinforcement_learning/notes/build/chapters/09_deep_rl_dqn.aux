@@ -1,0 +1,116 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {10}Introduction to Deep RL: DQN}{81}{chapter.10}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.1}{\ignorespaces In classic machine learning the features are designed by hand; in deep learning they are learned together with the mapping to the output.}}{81}{figure.caption.49}\protected@file@percent }
+\newlabel{fig:ml_vs_dl}{{10.1}{81}{In classic machine learning the features are designed by hand; in deep learning they are learned together with the mapping to the output}{figure.caption.49}{}}
+\newlabel{fig:ml_vs_dl@cref}{{[figure][1][10]10.1}{[1][81][]81}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.1}Deep learning basics}{81}{section.10.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.1.1}The neuron}{81}{subsection.10.1.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.2}{\ignorespaces Activation functions: sigmoid $\sigma (z) = 1/(1+e^{-z})$, $\tanh (z)$ and ReLU $\max (0,z)$.}}{82}{figure.caption.50}\protected@file@percent }
+\newlabel{fig:activations}{{10.2}{82}{Activation functions: sigmoid $\sigma (z) = 1/(1+e^{-z})$, $\tanh (z)$ and ReLU $\max (0,z)$}{figure.caption.50}{}}
+\newlabel{fig:activations@cref}{{[figure][2][10]10.2}{[1][81][]82}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.1.2}From neuron to network}{82}{subsection.10.1.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.3}{\ignorespaces Hierarchy of features learned by a deep network: low, mid and high level (H.\ Lee et al., 2009).}}{82}{figure.caption.51}\protected@file@percent }
+\newlabel{fig:feature_hierarchy}{{10.3}{82}{Hierarchy of features learned by a deep network: low, mid and high level (H.\ Lee et al., 2009)}{figure.caption.51}{}}
+\newlabel{fig:feature_hierarchy@cref}{{[figure][3][10]10.3}{[1][82][]82}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.1.3}Training}{82}{subsection.10.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10.2}Experience replay}{83}{section.10.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.4}{\ignorespaces A mini-batch of consecutive samples (black) comes from one region of the trajectory, a random one (fuchsia) from everywhere; the gradients of random mini-batches are spread around the true gradient (green), those of consecutive ones are not (grey).}}{83}{figure.caption.52}\protected@file@percent }
+\newlabel{fig:minibatch_uncorrelated}{{10.4}{83}{A mini-batch of consecutive samples (black) comes from one region of the trajectory, a random one (fuchsia) from everywhere; the gradients of random mini-batches are spread around the true gradient (green), those of consecutive ones are not (grey)}{figure.caption.52}{}}
+\newlabel{fig:minibatch_uncorrelated@cref}{{[figure][4][10]10.4}{[1][83][]83}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.3}Convolutional networks}{84}{section.10.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.5}{\ignorespaces Convolution of an input with a $3\times 3$ filter (a vertical-edge detector): the highlighted window produces the highlighted output.}}{84}{figure.caption.53}\protected@file@percent }
+\newlabel{fig:convolution}{{10.5}{84}{Convolution of an input with a $3\times 3$ filter (a vertical-edge detector): the highlighted window produces the highlighted output}{figure.caption.53}{}}
+\newlabel{fig:convolution@cref}{{[figure][5][10]10.5}{[1][84][]84}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.6}{\ignorespaces Feature maps of two filters on the same image: vertical and horizontal edges.}}{84}{figure.caption.54}\protected@file@percent }
+\newlabel{fig:feature_maps}{{10.6}{84}{Feature maps of two filters on the same image: vertical and horizontal edges}{figure.caption.54}{}}
+\newlabel{fig:feature_maps@cref}{{[figure][6][10]10.6}{[1][84][]84}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.7}{\ignorespaces A convolutional neural network.}}{84}{figure.caption.55}\protected@file@percent }
+\newlabel{fig:cnn}{{10.7}{84}{A convolutional neural network}{figure.caption.55}{}}
+\newlabel{fig:cnn@cref}{{[figure][7][10]10.7}{[1][84][]84}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.4}Deep RL}{85}{section.10.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.8}{\ignorespaces \opt  Deep RL from TD-Gammon to today (history, context only): value-based methods (DQN and its family), policy gradient / actor-critic methods, networks + tree search.}}{85}{figure.caption.56}\protected@file@percent }
+\newlabel{fig:deep_rl_timeline}{{10.8}{85}{\opt Deep RL from TD-Gammon to today (history, context only): value-based methods (DQN and its family), policy gradient / actor-critic methods, networks + tree search}{figure.caption.56}{}}
+\newlabel{fig:deep_rl_timeline@cref}{{[figure][8][10]10.8}{[1][84][]85}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.9}{\ignorespaces Three ways to use a network: $\hat  {v}(s,\mathbf  {w})$; $\hat  {q}(s,a,\mathbf  {w})$ with the action as an input; one output per action.}}{85}{figure.caption.57}\protected@file@percent }
+\newlabel{fig:which_outputs}{{10.9}{85}{Three ways to use a network: $\hat {v}(s,\mathbf {w})$; $\hat {q}(s,a,\mathbf {w})$ with the action as an input; one output per action}{figure.caption.57}{}}
+\newlabel{fig:which_outputs@cref}{{[figure][9][10]10.9}{[1][85][]85}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.5}Deep Q-Network (DQN)}{85}{section.10.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.10}{\ignorespaces Fixed targets on a toy problem: without target network the label moves at every update and the prediction chases it (left); with a target network copied every $C$ updates each phase is plain regression (right).}}{86}{figure.caption.58}\protected@file@percent }
+\newlabel{fig:fixed_targets}{{10.10}{86}{Fixed targets on a toy problem: without target network the label moves at every update and the prediction chases it (left); with a target network copied every $C$ updates each phase is plain regression (right)}{figure.caption.58}{}}
+\newlabel{fig:fixed_targets@cref}{{[figure][10][10]10.10}{[1][86][]86}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.5.1}DQN in Atari}{86}{subsection.10.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.11}{\ignorespaces The DQN architecture: three convolutional layers and a fully connected layer form the learned feature extractor $\boldsymbol  {\phi }(s;\boldsymbol  {\theta })$, the linear head has one output $\hat  {q}(s,a)$ per action (up to 18). ReLU after each layer.}}{87}{figure.caption.59}\protected@file@percent }
+\newlabel{fig:dqn_architecture}{{10.11}{87}{The DQN architecture: three convolutional layers and a fully connected layer form the learned feature extractor $\boldsymbol {\phi }(s;\boldsymbol {\theta })$, the linear head has one output $\hat {q}(s,a)$ per action (up to 18). ReLU after each layer}{figure.caption.59}{}}
+\newlabel{fig:dqn_architecture@cref}{{[figure][11][10]10.11}{[1][87][]87}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10.12}{\ignorespaces DQN results on Atari, as a percentage of the score of a professional human tester, compared with the best linear learner (Mnih et al., 2015).}}{87}{figure.caption.60}\protected@file@percent }
+\newlabel{fig:dqn_atari_results}{{10.12}{87}{DQN results on Atari, as a percentage of the score of a professional human tester, compared with the best linear learner (Mnih et al., 2015)}{figure.caption.60}{}}
+\newlabel{fig:dqn_atari_results@cref}{{[figure][12][10]10.12}{[1][87][]87}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.5.2}Improving DQN \optbegin  }{87}{subsection.10.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Double DQN.}{87}{section*.62}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.1}{\ignorespaces Ablation of the two DQN tricks (Mnih et al., 2015).}}{88}{table.caption.61}\protected@file@percent }
+\newlabel{tab:dqn_ablation}{{10.1}{88}{Ablation of the two DQN tricks (Mnih et al., 2015)}{table.caption.61}{}}
+\newlabel{tab:dqn_ablation@cref}{{[table][1][10]10.1}{[1][87][]88}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Rainbow}{88}{section*.63}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.2}{\ignorespaces The six improvements combined in Rainbow.}}{88}{table.caption.64}\protected@file@percent }
+\newlabel{tab:rainbow}{{10.2}{88}{The six improvements combined in Rainbow}{table.caption.64}{}}
+\newlabel{tab:rainbow@cref}{{[table][2][10]10.2}{[1][87][]88}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.6}Nothing new, just bigger}{88}{section.10.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.3}{\ignorespaces Every ingredient of DQN comes from the previous chapters.}}{88}{table.caption.65}\protected@file@percent }
+\newlabel{tab:dqn_nothing_new}{{10.3}{88}{Every ingredient of DQN comes from the previous chapters}{table.caption.65}{}}
+\newlabel{tab:dqn_nothing_new@cref}{{[table][3][10]10.3}{[1][88][]88}{}{}{}}
+\@setckpt{chapters/09_deep_rl_dqn}{
+\setcounter{page}{89}
+\setcounter{equation}{0}
+\setcounter{enumi}{3}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{10}
+\setcounter{section}{6}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{12}
+\setcounter{table}{3}
+\setcounter{parentequation}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{15}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{114}
+\setcounter{float@type}{32}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{caption@flags}{2}
+\setcounter{continuedfloat}{0}
+\setcounter{tcbbreakpart}{1}
+\setcounter{tcblayer}{0}
+\setcounter{tcolorbox@number}{52}
+\setcounter{tcbrastercolumn}{1}
+\setcounter{tcbrasterrow}{1}
+\setcounter{tcbrasternum}{1}
+\setcounter{tcbraster}{0}
+\setcounter{lstnumber}{1}
+\setcounter{tcblisting}{0}
+\setcounter{subfigure}{0}
+\setcounter{subtable}{0}
+\setcounter{LT@tables}{1}
+\setcounter{LT@chunks}{4}
+\setcounter{tcb@cnt@esempio}{0}
+\setcounter{tcb@cnt@algobox}{2}
+\setcounter{tcb@cnt@defbox}{0}
+\setcounter{theorem}{0}
+\setcounter{lstlisting}{0}
+}

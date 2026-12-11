@@ -1,0 +1,114 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {14}Deep RL: Continuous Actions}{117}{chapter.14}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {14.1}Why not value-based methods?}{117}{section.14.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {14.2}The Gaussian actor}{117}{section.14.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.1}{\ignorespaces A linear Gaussian actor: the mean $\mu (s)$ is a weighted sum of the state features, and in each state the action is drawn from a Gaussian around it, mostly within $\mu (s)\pm \sigma (s)$.}}{118}{figure.caption.116}\protected@file@percent }
+\newlabel{fig:gaussian_actor_linear}{{14.1}{118}{A linear Gaussian actor: the mean $\mu (s)$ is a weighted sum of the state features, and in each state the action is drawn from a Gaussian around it, mostly within $\mu (s)\pm \sigma (s)$}{figure.caption.116}{}}
+\newlabel{fig:gaussian_actor_linear@cref}{{[figure][1][14]14.1}{[1][118][]118}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {14.2.1}The score of the Gaussian}{118}{subsection.14.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {14.2.2}Continuing tasks \optbegin  }{119}{subsection.14.2.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.2}{\ignorespaces A Gaussian actor while learning, on one state with reward $-(a-2)^2$: first $\mu $ moves to the best action, then $\sigma $ shrinks.}}{120}{figure.caption.117}\protected@file@percent }
+\newlabel{fig:gaussian_learning}{{14.2}{120}{A Gaussian actor while learning, on one state with reward $-(a-2)^2$: first $\mu $ moves to the best action, then $\sigma $ shrinks}{figure.caption.117}{}}
+\newlabel{fig:gaussian_learning@cref}{{[figure][2][14]14.2}{[1][119][]120}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {14.3}Gaussian actor with neural networks}{120}{section.14.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.3}{\ignorespaces A network actor for one continuous action: two outputs, $\mu (s)$ and $\sigma (s)$ (left); the action is sampled from $\mathcal  {N}(\mu ,\sigma ^2)$ (centre); exploration is in the policy, with $\sigma $ large early and small later (right).}}{120}{figure.caption.118}\protected@file@percent }
+\newlabel{fig:network_actor}{{14.3}{120}{A network actor for one continuous action: two outputs, $\mu (s)$ and $\sigma (s)$ (left); the action is sampled from $\mathcal {N}(\mu ,\sigma ^2)$ (centre); exploration is in the policy, with $\sigma $ large early and small later (right)}{figure.caption.118}{}}
+\newlabel{fig:network_actor@cref}{{[figure][3][14]14.3}{[1][120][]120}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {14.3.1}Design choices}{121}{subsection.14.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {14.3.2}Several actions}{121}{subsection.14.3.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.4}{\ignorespaces Design choices for a Gaussian network actor: $\tanh $ and rescaling for the mean, an exponential (of an output or of a free parameter) for the spread, clipping of the sample.}}{122}{figure.caption.119}\protected@file@percent }
+\newlabel{fig:design_choices}{{14.4}{122}{Design choices for a Gaussian network actor: $\tanh $ and rescaling for the mean, an exponential (of an output or of a free parameter) for the spread, clipping of the sample}{figure.caption.119}{}}
+\newlabel{fig:design_choices@cref}{{[figure][4][14]14.4}{[1][121][]122}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {14.5}{\ignorespaces Two action dimensions: the joint Gaussian is a 2-D bell, and one action is one point $A = (a_1,a_2)$ drawn from it.}}{122}{figure.caption.120}\protected@file@percent }
+\newlabel{fig:joint_gaussian}{{14.5}{122}{Two action dimensions: the joint Gaussian is a 2-D bell, and one action is one point $A = (a_1,a_2)$ drawn from it}{figure.caption.120}{}}
+\newlabel{fig:joint_gaussian@cref}{{[figure][5][14]14.5}{[1][122][]122}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {14.4}Continuous PPO}{122}{section.14.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {14.5}A deterministic actor: DDPG and TD3}{123}{section.14.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.6}{\ignorespaces Follow the slope: in one state, the sign of $\partial \hat  {q}/\partial a$ at the proposed action says whether to increase or decrease it.}}{123}{figure.caption.121}\protected@file@percent }
+\newlabel{fig:follow_the_slope}{{14.6}{123}{Follow the slope: in one state, the sign of $\partial \hat {q}/\partial a$ at the proposed action says whether to increase or decrease it}{figure.caption.121}{}}
+\newlabel{fig:follow_the_slope@cref}{{[figure][6][14]14.6}{[1][123][]123}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {14.7}{\ignorespaces Many states: $\hat  {q}(s,a)$ (darker = higher), the best action in each state (red), the actor $\mu (s,\boldsymbol  {\theta })$ (blue) and the slope that moves it in each state (orange).}}{124}{figure.caption.122}\protected@file@percent }
+\newlabel{fig:many_states}{{14.7}{124}{Many states: $\hat {q}(s,a)$ (darker = higher), the best action in each state (red), the actor $\mu (s,\boldsymbol {\theta })$ (blue) and the slope that moves it in each state (orange)}{figure.caption.122}{}}
+\newlabel{fig:many_states@cref}{{[figure][7][14]14.7}{[1][124][]124}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {14.5.1}The deterministic policy gradient}{124}{subsection.14.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.8}{\ignorespaces The chain behind the deterministic policy gradient.}}{124}{figure.caption.123}\protected@file@percent }
+\newlabel{fig:dpg_chain}{{14.8}{124}{The chain behind the deterministic policy gradient}{figure.caption.123}{}}
+\newlabel{fig:dpg_chain@cref}{{[figure][8][14]14.8}{[1][124][]124}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Why off-policy?}{125}{section*.124}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14.9}{\ignorespaces With a replay buffer the stochastic gradient would average over actions drawn by old policies (top); the deterministic gradient takes only the state from the data and recomputes the action with today's actor (bottom).}}{125}{figure.caption.125}\protected@file@percent }
+\newlabel{fig:why_off_policy}{{14.9}{125}{With a replay buffer the stochastic gradient would average over actions drawn by old policies (top); the deterministic gradient takes only the state from the data and recomputes the action with today's actor (bottom)}{figure.caption.125}{}}
+\newlabel{fig:why_off_policy@cref}{{[figure][9][14]14.9}{[1][125][]125}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Exploration.}{125}{section*.126}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{TD3 \optbegin  }{126}{section*.127}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {14.1}{\ignorespaces The three fixes of TD3.}}{126}{table.caption.128}\protected@file@percent }
+\newlabel{tab:td3}{{14.1}{126}{The three fixes of TD3}{table.caption.128}{}}
+\newlabel{tab:td3@cref}{{[table][1][14]14.1}{[1][126][]126}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {14.5.2}Stochastic vs deterministic actors}{126}{subsection.14.5.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {14.2}{\ignorespaces Stochastic vs deterministic actors.}}{126}{table.caption.129}\protected@file@percent }
+\newlabel{tab:stoch_vs_det}{{14.2}{126}{Stochastic vs deterministic actors}{table.caption.129}{}}
+\newlabel{tab:stoch_vs_det@cref}{{[table][2][14]14.2}{[1][126][]126}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {14.6}Soft actor-critic}{126}{section.14.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{The reparameterization trick.}{127}{section*.130}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {14.7}Deep RL: which algorithm?}{127}{section.14.7}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {14.3}{\ignorespaces Rules of thumb: start from a tested library, then tune on the problem.}}{128}{table.caption.131}\protected@file@percent }
+\newlabel{tab:which_algorithm}{{14.3}{128}{Rules of thumb: start from a tested library, then tune on the problem}{table.caption.131}{}}
+\newlabel{tab:which_algorithm@cref}{{[table][3][14]14.3}{[1][127][]128}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {14.4}{\ignorespaces The big picture of deep RL: everything is built from the pieces of the course (TD targets, baselines and advantages, replay, target networks, actor and critic).}}{128}{table.caption.132}\protected@file@percent }
+\newlabel{tab:deep_rl_big_picture}{{14.4}{128}{The big picture of deep RL: everything is built from the pieces of the course (TD targets, baselines and advantages, replay, target networks, actor and critic)}{table.caption.132}{}}
+\newlabel{tab:deep_rl_big_picture@cref}{{[table][4][14]14.4}{[1][127][]128}{}{}{}}
+\@setckpt{chapters/13_continuous_actions}{
+\setcounter{page}{129}
+\setcounter{equation}{0}
+\setcounter{enumi}{2}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{14}
+\setcounter{section}{7}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{9}
+\setcounter{table}{4}
+\setcounter{parentequation}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{20}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{155}
+\setcounter{float@type}{32}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{caption@flags}{2}
+\setcounter{continuedfloat}{0}
+\setcounter{tcbbreakpart}{1}
+\setcounter{tcblayer}{0}
+\setcounter{tcolorbox@number}{78}
+\setcounter{tcbrastercolumn}{1}
+\setcounter{tcbrasterrow}{1}
+\setcounter{tcbrasternum}{1}
+\setcounter{tcbraster}{0}
+\setcounter{lstnumber}{1}
+\setcounter{tcblisting}{0}
+\setcounter{subfigure}{0}
+\setcounter{subtable}{0}
+\setcounter{LT@tables}{1}
+\setcounter{LT@chunks}{4}
+\setcounter{tcb@cnt@esempio}{0}
+\setcounter{tcb@cnt@algobox}{4}
+\setcounter{tcb@cnt@defbox}{3}
+\setcounter{theorem}{0}
+\setcounter{lstlisting}{0}
+}

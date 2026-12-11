@@ -1,0 +1,381 @@
+% !TEX root = ../main.tex
+\chapter{Deep RL: Continuous Actions}
+A steering angle in $[-30^\circ,+30^\circ]$, the 7 torques of a robot arm, the set point of a thermostat: in many problems the actions are real numbers. Continuous \emph{states} are not new (tile coding, coarse coding, RBF, networks), and in Mountain Car position and velocity are real numbers while the actions are only three. Continuous \emph{actions} are new: the policy must output them. This is a third, separate thing from continuing tasks (time never ends).
+
+\section{Why not value-based methods?}
+DQN and Q-learning do not extend to continuous actions:
+\begin{itemize}
+    \item \textbf{greedy needs a max}: $\max_a\hat{q}(s,a)$ over infinitely many actions is an optimization problem to solve in every state, at every step. DQN needs it twice: to act and in the target;
+    \item \textbf{$\varepsilon$-greedy} has no finite set of ``all the other actions'' to pick uniformly;
+    \item \textbf{discretizing} is coarse, and the number of actions explodes with the dimensions: 10 values for each of the 7 joints of a robot arm give $10^7$ discrete actions.
+\end{itemize}
+A softmax is continuous in $\boldsymbol{\theta}$ but still gives one probability per action; for a real-valued action we need a \textbf{density}. Policy gradient never needs the max: it only samples an action and computes $\nabla\ln\pi(A\mid S,\boldsymbol{\theta})$.
+
+\section{The Gaussian actor}
+Every policy gradient update seen so far moves $\boldsymbol{\theta}$ along $\nabla\ln\pi$ of the action taken,
+\begin{align*}
+\text{REINFORCE:} \quad & \boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\gamma^tG_t\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) \\
+\text{one-step actor-critic:} \quad & \boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha I\delta\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})
+\end{align*}
+and $\nabla\ln\pi$ (the book's \emph{eligibility vector}) is the only place where the form of the policy appears. With a Gaussian policy the algorithms stay the same: only the score changes.
+
+\begin{defbox}{Gaussian policy (Sutton \& Barto §13.7)}
+The policy outputs a mean $\mu$ and a standard deviation $\sigma$, and the action is drawn from $\mathcal{N}(\mu,\sigma^2)$:
+\[
+\pi(a\mid s,\boldsymbol{\theta}) = \frac{1}{\sigma(s,\boldsymbol{\theta})\sqrt{2\pi}}\exp\Bigl(-\frac{\bigl(a-\mu(s,\boldsymbol{\theta})\bigr)^2}{2\sigma(s,\boldsymbol{\theta})^2}\Bigr)
+\]
+with $\boldsymbol{\theta} = (\boldsymbol{\theta}_\mu,\boldsymbol{\theta}_\sigma)$ and, in the linear case,
+\[
+\mu(s,\boldsymbol{\theta}) = \boldsymbol{\theta}_\mu^\top\mathbf{x}_\mu(s), \qquad \sigma(s,\boldsymbol{\theta}) = \exp\bigl(\boldsymbol{\theta}_\sigma^\top\mathbf{x}_\sigma(s)\bigr)
+\]
+\end{defbox}
+The mean is a weighted sum of state features (the same kind of features used for $\hat{v}(s,\mathbf{w}) = \mathbf{w}^\top\mathbf{x}(s)$, e.g.\ tile coding); the exponential keeps $\sigma$ positive. $\mathbf{x}_\mu$ and $\mathbf{x}_\sigma$ can be the same features.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.6\textwidth]{figures/chapter13/gaussian_actor_linear.png}
+    \caption{A linear Gaussian actor: the mean $\mu(s)$ is a weighted sum of the state features, and in each state the action is drawn from a Gaussian around it, mostly within $\mu(s)\pm\sigma(s)$.}
+    \label{fig:gaussian_actor_linear}
+\end{figure}
+
+\subsection{The score of the Gaussian}
+Taking the logarithm,
+\[
+\ln\pi(a\mid s,\boldsymbol{\theta}) = -\ln\sigma - \tfrac{1}{2}\ln2\pi - \frac{(a-\mu)^2}{2\sigma^2}
+\]
+so that
+\[
+\frac{\partial\ln\pi}{\partial\mu} = \frac{a-\mu}{\sigma^2}, \qquad \frac{\partial\ln\pi}{\partial\sigma} = -\frac{1}{\sigma} + \frac{(a-\mu)^2}{\sigma^3}
+\]
+and with the chain rule, since $\nabla_{\boldsymbol{\theta}_\mu}\mu = \mathbf{x}_\mu(s)$ and $\nabla_{\boldsymbol{\theta}_\sigma}\sigma = \sigma\,\mathbf{x}_\sigma(s)$ (Sutton \& Barto Exercise 13.4):
+\begin{defbox}{Score of the linear Gaussian policy}
+\begin{align*}
+\nabla_{\boldsymbol{\theta}_\mu}\ln\pi(a\mid s,\boldsymbol{\theta}) &= \frac{a-\mu(s,\boldsymbol{\theta})}{\sigma(s,\boldsymbol{\theta})^2}\,\mathbf{x}_\mu(s) \\
+\nabla_{\boldsymbol{\theta}_\sigma}\ln\pi(a\mid s,\boldsymbol{\theta}) &= \Bigl(\frac{\bigl(a-\mu(s,\boldsymbol{\theta})\bigr)^2}{\sigma(s,\boldsymbol{\theta})^2} - 1\Bigr)\mathbf{x}_\sigma(s)
+\end{align*}
+\end{defbox}
+\begin{itemize}
+    \item \textbf{Mean}: moves towards the action taken, $(a-\mu)$, scaled by $1/\sigma^2$: a precise policy moves fast.
+    \item \textbf{Spread}: the factor is positive if the action was far from $\mu$ (more than one $\sigma$), negative if it was close.
+    \item Multiplied by $\delta$: if $\delta > 0$ the mean moves towards $A$, if $\delta < 0$ away from it; a far action that went well widens $\sigma$ (explore more), a close action that went well narrows it (concentrate); a far action that went badly narrows it too, a close action that went badly widens it.
+\end{itemize}
+The actor learns from the same $\delta$ where to act ($\mu$) and how much to explore ($\sigma$); the critic and $\delta$ are those of the previous chapters.
+
+\begin{algobox}{One-step Actor-Critic with a Gaussian actor (episodic)}
+\raggedright
+Input: actor $\mu(s,\boldsymbol{\theta}_\mu) = \boldsymbol{\theta}_\mu^\top\mathbf{x}_\mu(s)$, $\sigma(s,\boldsymbol{\theta}_\sigma) = e^{\boldsymbol{\theta}_\sigma^\top\mathbf{x}_\sigma(s)}$; critic $\hat{v}(s,\mathbf{w})$\\
+Algorithm parameters: step sizes $\alpha^{\boldsymbol{\theta}} > 0$, $\alpha^{\mathbf{w}} > 0$
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Initialize $S$; \; $I \leftarrow 1$\\
+\hspace*{1.5em}Loop while $S$ is not terminal:\\
+\hspace*{3em}$A \sim \mathcal{N}\bigl(\mu(S),\sigma(S)^2\bigr)$; \; take action $A$, observe $R, S'$ \hfill (a real number)\\
+\hspace*{3em}$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S,\mathbf{w})$ \hfill (critic: unchanged)\\
+\hspace*{3em}$\boldsymbol{\theta}_\mu \leftarrow \boldsymbol{\theta}_\mu + \alpha^{\boldsymbol{\theta}}I\delta\,\dfrac{A-\mu(S)}{\sigma(S)^2}\,\mathbf{x}_\mu(S)$ \hfill (actor: the mean)\\
+\hspace*{3em}$\boldsymbol{\theta}_\sigma \leftarrow \boldsymbol{\theta}_\sigma + \alpha^{\boldsymbol{\theta}}I\delta\Bigl(\dfrac{\bigl(A-\mu(S)\bigr)^2}{\sigma(S)^2} - 1\Bigr)\mathbf{x}_\sigma(S)$ \hfill (actor: the spread)\\
+\hspace*{3em}$I \leftarrow \gamma I$; \; $S \leftarrow S'$
+\end{algobox}
+It is the one-step actor-critic of the previous chapters, where only the actor changes; as usual the critic learns faster ($\alpha^{\mathbf{w}} > \alpha^{\boldsymbol{\theta}}$). Exploration comes from $\sigma$: $\boldsymbol{\theta}_\sigma$ is initialized so that $\sigma$ is large, and the policy gradient shrinks it by itself once the good region is found (Figure~\ref{fig:gaussian_learning}). With value-based methods exploration had to be reduced by hand (a decaying $\varepsilon$); here the method does it.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/chapter13/gaussian_learning.png}
+    \caption{A Gaussian actor while learning, on one state with reward $-(a-2)^2$: first $\mu$ moves to the best action, then $\sigma$ shrinks.}
+    \label{fig:gaussian_learning}
+\end{figure}
+
+\subsection{Continuing tasks \optbegin}
+In a continuing task (a thermostat, a server, a production line) there are no episodes and the return $R_{t+1} + R_{t+2} + \dots$ never ends. The performance is the \textbf{average reward} per step (Sutton \& Barto §13.6),
+\[
+J(\boldsymbol{\theta}) \doteq r(\pi) = \lim_{h\to\infty}\frac{1}{h}\sum_{t=1}^{h}\E\bigl[R_t \mid A_{0:t-1}\sim\pi\bigr]
+\]
+and in actor-critic only $\delta$ changes: each reward is compared with the average $\bar{R}$, learned along the way,
+\[
+\delta \leftarrow R - \bar{R} + \hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w}), \qquad \bar{R} \leftarrow \bar{R} + \alpha^{\bar{R}}\delta
+\]
+Everything else is the same; there is no $\gamma$, so no $I$ either.
+\optendline
+
+\section{Gaussian actor with neural networks}
+Without hand-made features, one network with two outputs gives $\mu(s;\boldsymbol{\theta})$, where to act, and $\sigma(s;\boldsymbol{\theta})$, how much to explore. The action is sampled around $\mu$; $\sigma$ starts large and the policy gradient shrinks it where the agent is sure, with no $\varepsilon$ needed.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter13/network_actor.png}
+    \caption{A network actor for one continuous action: two outputs, $\mu(s)$ and $\sigma(s)$ (left); the action is sampled from $\mathcal{N}(\mu,\sigma^2)$ (centre); exploration is in the policy, with $\sigma$ large early and small later (right).}
+    \label{fig:network_actor}
+\end{figure}
+
+The score splits into a part that comes from the Gaussian and a part that comes from how $\mu$ and $\sigma$ are computed:
+\[
+\nabla_{\boldsymbol{\theta}}\ln\pi(a\mid s,\boldsymbol{\theta}) = \underbrace{\frac{a-\mu}{\sigma^2}}_{\text{Gaussian}}\,\underbrace{\nabla_{\boldsymbol{\theta}}\mu(s,\boldsymbol{\theta})}_{\text{how }\mu\text{ is computed}} + \underbrace{\Bigl(\frac{(a-\mu)^2}{\sigma^2} - 1\Bigr)}_{\text{Gaussian}}\,\underbrace{\nabla_{\boldsymbol{\theta}}\ln\sigma(s,\boldsymbol{\theta})}_{\text{how }\sigma\text{ is computed}}
+\]
+With linear features $\nabla_{\boldsymbol{\theta}_\mu}\mu = \mathbf{x}_\mu(s)$ and $\nabla_{\boldsymbol{\theta}_\sigma}\ln\sigma = \mathbf{x}_\sigma(s)$, and the updates are written by hand; with a network $\nabla\mu$ and $\nabla\ln\sigma$ come from backpropagation, and in code we only write the loss $L(\boldsymbol{\theta}) = -I\delta\ln\pi(A\mid S,\boldsymbol{\theta})$. Moving the Gaussian is the same in both cases:
+
+\begin{algobox}{One-step Actor-Critic with a Gaussian network actor (episodic)}
+\raggedright
+Input: actor network $\mu(s,\boldsymbol{\theta}), \sigma(s,\boldsymbol{\theta})$; critic network $\hat{v}(s,\mathbf{w})$; step sizes $\alpha^{\boldsymbol{\theta}}, \alpha^{\mathbf{w}} > 0$
+
+\medskip
+Loop forever (for each episode):\\
+\hspace*{1.5em}Initialize $S$; \; $I \leftarrow 1$\\
+\hspace*{1.5em}Loop while $S$ is not terminal:\\
+\hspace*{3em}$A \sim \mathcal{N}\bigl(\mu(S,\boldsymbol{\theta}),\sigma(S,\boldsymbol{\theta})^2\bigr)$; \; take $A$, observe $R, S'$\\
+\hspace*{3em}$\delta \leftarrow R + \gamma\hat{v}(S',\mathbf{w}) - \hat{v}(S,\mathbf{w})$\\
+\hspace*{3em}$\mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S,\mathbf{w})$ \hfill (backprop)\\
+\hspace*{3em}$\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}I\delta\Bigl(\dfrac{A-\mu(S)}{\sigma(S)^2}\,\nabla\mu(S,\boldsymbol{\theta})$ \hfill (backprop)\\
+\hspace*{7em}$+\;\Bigl(\dfrac{\bigl(A-\mu(S)\bigr)^2}{\sigma(S)^2} - 1\Bigr)\nabla\ln\sigma(S,\boldsymbol{\theta})\Bigr)$ \hfill (one vector $\boldsymbol{\theta}$: shared layers and both outputs)\\
+\hspace*{3em}$I \leftarrow \gamma I$; \; $S \leftarrow S'$
+\end{algobox}
+The only things that change from the linear box are the features $\mathbf{x}(s)$, replaced by gradients computed with backpropagation.
+
+\subsection{Design choices}
+\begin{itemize}
+    \item \textbf{The mean}: a $\tanh$ keeps $\mu(s)$ in $[-1,1]$, then it is rescaled to the real range of the action (e.g.\ a torque in $[-2,2]$). $\tanh$ has the same S-shape as the sigmoid, $\tanh(x) = 2\,\mathrm{sigmoid}(2x) - 1$, but it is centred on 0.
+    \item \textbf{The spread}: $\sigma$ must be positive while the network outputs any real number $z$, so $\sigma = e^z$ (or softplus). Three alternatives, chosen once: a \textbf{fixed} $\sigma$ (e.g.\ 0.2, a hyperparameter like $\varepsilon$); a learned $\ln\sigma$, the \textbf{same in every state} (a free parameter, common in PPO); a learned $\sigma(s)$, a \textbf{second output} of the network (SAC). If learned, it is updated at every step together with $\mu$.
+    \item \textbf{The sample}: $\tanh$ bounds the mean, not the sample: $A \sim \mathcal{N}(\mu,\sigma^2)$ can still fall outside the range, so it is clipped to the range before acting.
+    \item \textbf{A warning}: $\sigma$ can collapse too early; keep it above a minimum, or reward randomness (SAC).
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/chapter13/design_choices.png}
+    \caption{Design choices for a Gaussian network actor: $\tanh$ and rescaling for the mean, an exponential (of an output or of a free parameter) for the spread, clipping of the sample.}
+    \label{fig:design_choices}
+\end{figure}
+
+\subsection{Several actions}
+With $k$ action dimensions (e.g.\ the 7 joints of a robot arm) the network outputs $k$ means and $k$ standard deviations. One action is a vector $A = (A_1,\dots,A_k)$, one sample from the joint Gaussian; with independent dimensions this is the same as drawing each $A_i$ from its own normal. The density is a product, so $\ln\pi$ is a sum:
+\begin{align*}
+\pi(A\mid s,\boldsymbol{\theta}) &= \prod_{i=1}^{k}\mathcal{N}\bigl(A_i;\,\mu_i(s,\boldsymbol{\theta}),\,\sigma_i(s,\boldsymbol{\theta})^2\bigr) \\
+\ln\pi(A\mid s,\boldsymbol{\theta}) &= \sum_{i=1}^{k}\ln\mathcal{N}\bigl(A_i;\,\mu_i(s,\boldsymbol{\theta}),\,\sigma_i(s,\boldsymbol{\theta})^2\bigr)
+\end{align*}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\textwidth]{figures/chapter13/joint_gaussian.png}
+    \caption{Two action dimensions: the joint Gaussian is a 2-D bell, and one action is one point $A = (a_1,a_2)$ drawn from it.}
+    \label{fig:joint_gaussian}
+\end{figure}
+
+\section{Continuous PPO}
+A2C and PPO (previous chapter) work unchanged with a Gaussian actor. In PPO the ratio becomes a ratio of two Gaussian \textbf{densities} at the action taken,
+\[
+r_t(\boldsymbol{\theta}) = \frac{\mathcal{N}\bigl(A_t;\,\mu(S_t,\boldsymbol{\theta}),\,\sigma(S_t,\boldsymbol{\theta})^2\bigr)}{\mathcal{N}\bigl(A_t;\,\mu(S_t,\boldsymbol{\theta}_{\text{old}}),\,\sigma(S_t,\boldsymbol{\theta}_{\text{old}})^2\bigr)}
+\]
+and it is clipped to $[1-\epsilon, 1+\epsilon]$ in the objective as before. $\pi_{\text{old}}(A_t\mid S_t)$ is stored when the batch is collected (a density, it can be larger than 1). With several action dimensions there is one ratio for the whole action, the product of the per-dimension ratios, clipped as one number. Careful with the notation: $A_t$ is the action, $\hat{A}_t$ the advantage estimate.
+
+\begin{algobox}{PPO-Clip with a Gaussian actor \opt}
+\raggedright
+Input: actor network $\mu(s,\boldsymbol{\theta}), \sigma(s,\boldsymbol{\theta})$, critic $\hat{v}(s,\mathbf{w})$; clipping $\epsilon$ (e.g.\ 0.2); $K$ epochs; Adam
+
+\medskip
+Loop (for each iteration):\\
+\hspace*{1.5em}$\boldsymbol{\theta}_{\text{old}} \leftarrow \boldsymbol{\theta}$; \; collect $T$ steps with $A_t \sim \mathcal{N}\bigl(\mu(S_t,\boldsymbol{\theta}_{\text{old}}),\sigma(S_t,\boldsymbol{\theta}_{\text{old}})^2\bigr)$, keep $\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$\\
+\hspace*{1.5em}Returns $G_t$ and advantages $\hat{A}_t$ with the critic ($n$-step); normalize $\hat{A}$\\
+\hspace*{1.5em}For $K$ epochs, for each mini-batch of the same data:\\
+\hspace*{3em}$r_t \leftarrow \pi(A_t\mid S_t,\boldsymbol{\theta})\,/\,\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$, \; with $\pi(a\mid s,\boldsymbol{\theta}) = \mathcal{N}\bigl(a;\,\mu(s,\boldsymbol{\theta}),\sigma(s,\boldsymbol{\theta})^2\bigr)$\\
+\hspace*{3em}$L \leftarrow \sum_t\min\bigl(r_t\hat{A}_t,\;\mathrm{clip}(r_t,1-\epsilon,1+\epsilon)\hat{A}_t\bigr) - c_v\sum_t\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)^2$\\
+\hspace*{3em}One gradient ascent step on $L$ (both $\boldsymbol{\theta}$ and $\mathbf{w}$)
+\end{algobox}
+The only changes from the discrete case are sampling from a Gaussian and using the Gaussian density for $\pi$. \optbegin In practice the libraries (PyTorch, TensorFlow, JAX) give the distribution, its samples and $\ln\pi$ with its gradient, and a common choice is a network for $\mu$ and a separate learned parameter for $\ln\sigma$. The sign of the advantage decides whether the mean moves towards the action or away from it. \optend
+
+\section{A deterministic actor: DDPG and TD3}
+Gaussian + PPO works, but PPO reuses only the last batch, by design: older batches would have ratios far from 1, mostly clipped, and the approximation behind PPO ($\pi$ close to $\pi_{\text{old}}$) would break. DQN keeps all the old data in a replay buffer (off-policy, no ratios), but it needs $\max_a\hat{q}(s,a)$ twice, to act and in the target, which is impossible with continuous actions. In DQN there is no actor: the policy is the max over $\hat{q}$, so $\hat{q}$ is not a critic.
+
+The idea is to add a second network, a \textbf{deterministic actor} $\mu(s,\boldsymbol{\theta})$ that proposes one action per state, and to make $\hat{q}(s,a,\mathbf{w})$ its critic. The critic is a network, so its slope $\partial\hat{q}/\partial a$ at the proposed action can be computed without trying other actions: if it is positive a larger action is better, if negative a smaller one. The actor moves its action along the slope, i.e.\ by \textbf{gradient ascent on $\hat{q}$ in the action}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/chapter13/follow_the_slope.png}
+    \caption{Follow the slope: in one state, the sign of $\partial\hat{q}/\partial a$ at the proposed action says whether to increase or decrease it.}
+    \label{fig:follow_the_slope}
+\end{figure}
+
+Every state has its own curve $\hat{q}(s,\cdot)$ and its own best action; the actor is a function, and one update of $\boldsymbol{\theta}$ moves $\mu$ in many states at once. In the end $\mu(s,\boldsymbol{\theta}) \approx \argmax_a\hat{q}(s,a)$: the max is \textbf{learned once} instead of searched at every step. The actor replaces the greedy step of DQN, done by gradient ascent; as always, it is only as good as its critic.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.6\textwidth]{figures/chapter13/many_states.png}
+    \caption{Many states: $\hat{q}(s,a)$ (darker = higher), the best action in each state (red), the actor $\mu(s,\boldsymbol{\theta})$ (blue) and the slope that moves it in each state (orange).}
+    \label{fig:many_states}
+\end{figure}
+
+\subsection{The deterministic policy gradient}
+The critic judges a pair (state, action), and the action is the one the actor outputs, so the actor's goal is $\max_{\boldsymbol{\theta}}\hat{q}\bigl(S,\mu(S,\boldsymbol{\theta}),\mathbf{w}\bigr)$. $\boldsymbol{\theta}$ changes $\hat{q}$ only through the action, hence two derivatives in a chain (two backpropagations in a row: through the critic to the action, then through the actor to $\boldsymbol{\theta}$):
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, thick, rounded corners=3pt, minimum height=0.8cm, align=center, font=\small},
+    arr/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box, draw=gray!70!black] (S) at (0,0) {state $S$};
+\node[box, draw=blue!60!black, fill=blue!6] (A) at (2.9,0) {actor $\mu(\cdot,\boldsymbol{\theta})$};
+\node[box, draw=blue!60!black] (a) at (6.0,0) {$a = \mu(S,\boldsymbol{\theta})$};
+\node[box, draw=green!50!black, fill=green!6] (C) at (9.2,0) {critic $\hat{q}(S,a,\mathbf{w})$};
+\node[box, draw=green!50!black] (V) at (11.9,0) {value};
+\draw[arr] (S) -- (A); \draw[arr] (A) -- (a); \draw[arr] (a) -- (C); \draw[arr] (C) -- (V);
+\draw[arr, gray] (S.north) to[bend left=18] node[above, font=\scriptsize] {the critic also sees the state} (C.north);
+\draw[arr, orange!80!black, dashed] (10.4,-0.75) -- node[below, font=\scriptsize, align=center] {$\nabla_a\hat{q}$: slope of the critic\\(backprop through the critic)} (6.6,-0.75);
+\draw[arr, orange!80!black, dashed] (5.2,-0.75) -- node[below, font=\scriptsize, align=center] {$\nabla_{\boldsymbol{\theta}}\mu$: how $a$ moves with $\boldsymbol{\theta}$\\(backprop through the actor)} (1.6,-0.75);
+\end{tikzpicture}
+\caption{The chain behind the deterministic policy gradient.}
+\label{fig:dpg_chain}
+\end{figure}
+
+\begin{defbox}{Deterministic policy gradient (Silver et al., 2014)}
+\[
+\nabla_{\boldsymbol{\theta}}\hat{q}\bigl(S,\mu(S,\boldsymbol{\theta}),\mathbf{w}\bigr) = \nabla_{\boldsymbol{\theta}}\mu(S,\boldsymbol{\theta})\;\nabla_a\hat{q}(S,a,\mathbf{w})\big|_{a=\mu(S,\boldsymbol{\theta})}
+\]
+\[
+\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\,\nabla_{\boldsymbol{\theta}}\mu(S,\boldsymbol{\theta})\;\nabla_a\hat{q}(S,a,\mathbf{w})\big|_{a=\mu(S,\boldsymbol{\theta})}, \qquad S \text{ from the replay buffer}
+\]
+\end{defbox}
+$\nabla_{\boldsymbol{\theta}}\mu$ says how the action moves with $\boldsymbol{\theta}$, $\nabla_a\hat{q}$ which way the action should move. If $\mu(s,\boldsymbol{\theta}) = \theta$, then $\nabla_\theta\mu = 1$ and the actor simply follows the slope $\partial\hat{q}/\partial a$.
+
+\paragraph{Why off-policy?} Compare the two gradients:
+\begin{align*}
+\text{stochastic (policy gradient theorem):} \quad & \nabla J(\boldsymbol{\theta}) \propto \E\bigl[q(S,A)\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta})\bigr] \\
+\text{deterministic:} \quad & \nabla J(\boldsymbol{\theta}) \approx \E\Bigl[\nabla_{\boldsymbol{\theta}}\mu(S,\boldsymbol{\theta})\,\nabla_a\hat{q}(S,a,\mathbf{w})\big|_{a=\mu(S,\boldsymbol{\theta})}\Bigr]
+\end{align*}
+In the stochastic gradient $A$ must be sampled by the current $\pi$, so the data must be on-policy (PPO stretches this a little, with the ratio and the clip). In the deterministic gradient only $S$ comes from the data: the action is recomputed by the current actor and judged by the critic, so any old state works. The critic also learns from old transitions, because $(s,a,r,s')$ is a fact about the environment whoever chose $a$, and its target uses today's actor, $y = r + \gamma\hat{q}\bigl(s',\mu(s')\bigr)$, as Q-learning uses the max: no importance sampling is needed. The only approximation is that the states come from old policies, not from the current one; it works well in practice. No $\nabla\ln\pi$ and no sampled actions: the gradient flows through the critic, so a replay buffer is fine.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter13/why_off_policy.png}
+    \caption{With a replay buffer the stochastic gradient would average over actions drawn by old policies (top); the deterministic gradient takes only the state from the data and recomputes the action with today's actor (bottom).}
+    \label{fig:why_off_policy}
+\end{figure}
+
+\paragraph{Exploration.} A deterministic actor never explores by itself, so noise is added to its action,
+\[
+A = \mathrm{clip}\bigl(\mu(S,\boldsymbol{\theta}) + \varepsilon,\; a_{\min},\, a_{\max}\bigr), \qquad \varepsilon \sim \mathcal{N}(0,\sigma^2)
+\]
+We act with the noisy action but learn about $\mu$: off-policy, as in Q-learning. As in DQN there are target networks, here updated slowly (\optbegin \textbf{soft updates}: $\mathbf{w}^- \leftarrow \tau\mathbf{w} + (1-\tau)\mathbf{w}^-$ with $\tau \approx 0.005$\optendinline).
+
+\begin{algobox}{DDPG: deep deterministic policy gradient (Lillicrap et al., 2016) \opt}
+\raggedright
+Input: actor $\mu(s,\boldsymbol{\theta})$, critic $\hat{q}(s,a,\mathbf{w})$, their targets $\boldsymbol{\theta}^-, \mathbf{w}^-$; replay buffer $\mathcal{D}$
+
+\medskip
+Loop (for each step):\\
+\hspace*{1.5em}$A \leftarrow \mathrm{clip}\bigl(\mu(S,\boldsymbol{\theta}) + \varepsilon\bigr)$, $\varepsilon \sim \mathcal{N}(0,\sigma^2)$; \; take $A$, observe $R, S', d$ \hfill (explore)\\
+\hspace*{1.5em}Store $(S,A,R,S',d)$ in $\mathcal{D}$; \; sample a mini-batch from $\mathcal{D}$ \hfill (replay)\\
+\hspace*{1.5em}$y \leftarrow R + \gamma(1-d)\,\hat{q}\bigl(S',\mu(S',\boldsymbol{\theta}^-),\mathbf{w}^-\bigr)$ \hfill (target actor: no max)\\
+\hspace*{1.5em}Critic: one step to minimize $\sum\bigl(y - \hat{q}(S,A,\mathbf{w})\bigr)^2$ \hfill (regression, as in DQN)\\
+\hspace*{1.5em}Actor: one step to maximize $\sum\hat{q}\bigl(S,\mu(S,\boldsymbol{\theta}),\mathbf{w}\bigr)$ \hfill (deterministic policy gradient)\\
+\hspace*{1.5em}$\boldsymbol{\theta}^- \leftarrow \tau\boldsymbol{\theta} + (1-\tau)\boldsymbol{\theta}^-$; \; $\mathbf{w}^- \leftarrow \tau\mathbf{w} + (1-\tau)\mathbf{w}^-$ \hfill (soft target updates)
+\end{algobox}
+Here $d = 1$ if $S'$ is terminal (``done''), 0 otherwise: after the end there is nothing to bootstrap. In short, DDPG is DQN with a deterministic actor: continuous actions with a replay buffer.
+
+\paragraph{TD3 \optbegin} DDPG is fragile; TD3 (Fujimoto et al., 2018) fixes three problems:
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{5cm}p{4.2cm}p{3.8cm}}
+\toprule
+\textbf{Problem} & \textbf{Fix} & \textbf{Seen before} \\
+\midrule
+the actor exploits the critic's errors: overestimation, as with the max of Q-learning & two critics, use the smaller value & Double DQN \\
+a noisy critic gives noisy actor steps & update the actor every 2 critic updates & critic faster than the actor \\
+the actor finds narrow wrong peaks of $\hat{q}$ & add noise to the target action too & smooth targets \\
+\bottomrule
+\end{tabular}
+\caption{The three fixes of TD3.}
+\label{tab:td3}
+\end{table}
+Both critics $\hat{q}_1,\hat{q}_2$ (each with its target weights $\mathbf{w}_i^-$) learn towards the same target, built with the smaller of the two:
+\[
+y = R + \gamma(1-d)\min_{i=1,2}\hat{q}_i\Bigl(S',\;\mu(S',\boldsymbol{\theta}^-) + \mathrm{clip}(\varepsilon,-c,c),\;\mathbf{w}_i^-\Bigr)
+\]
+\optendline
+
+\subsection{Stochastic vs deterministic actors}
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{2.2cm}p{5.4cm}p{5.2cm}}
+\toprule
+ & \textbf{Stochastic: A2C, PPO} & \textbf{Deterministic: DDPG, TD3} \\
+\midrule
+policy & a distribution, e.g.\ a Gaussian & one action $\mu(s)$ \\
+gradient & $q$ or $\hat{A}$ times $\nabla\ln\pi$, averaged over sampled actions & through the critic: $\nabla_a\hat{q}$ times $\nabla_{\boldsymbol{\theta}}\mu$ \\
+data & on-policy (PPO: a few epochs) & off-policy: replay buffer \\
+exploration & built in ($\sigma$) & added noise \\
+main risk & many samples, high variance & relies on an accurate critic \\
+\bottomrule
+\end{tabular}
+\caption{Stochastic vs deterministic actors.}
+\label{tab:stoch_vs_det}
+\end{table}
+With many action dimensions the deterministic gradient has much less variance: for continuous control TD3 and SAC are the usual first choice.
+
+\section{Soft actor-critic}
+SAC (Haarnoja et al., 2018) is a \textbf{stochastic actor, trained off-policy, with the entropy of the policy inside the objective}. The details are optional:
+\begin{optblock}
+The actor is a Gaussian squashed by $\tanh$, trained off-policy with a replay buffer and two critics as in TD3. It maximizes the reward \emph{and} the entropy of the policy (maximum-entropy RL):
+\[
+J(\boldsymbol{\theta}) = \E\Bigl[\sum_t\gamma^t\Bigl(R_{t+1} + \alpha\,H\bigl(\pi(\cdot\mid S_t,\boldsymbol{\theta})\bigr)\Bigr)\Bigr], \qquad H\bigl(\pi(\cdot\mid s)\bigr) = -\E_{A\sim\pi}\bigl[\ln\pi(A\mid s)\bigr]
+\]
+The entropy measures how spread out $\pi$ is (for a Gaussian $H = \ln(\sigma\sqrt{2\pi e})$, growing with $\sigma$).
+\begin{itemize}
+    \item \textbf{Exploration, built in}: the agent is paid for staying random, so $\sigma$ does not collapse too early. DDPG and TD3 add noise by hand; SAC learns how much.
+    \item \textbf{Robustness}: if several actions are almost as good it keeps them all, instead of betting on one narrow peak of the critic (maybe an error).
+    \item $\alpha$ sets the trade-off: large $\alpha$, more random; small $\alpha$, greedier. It can be tuned automatically.
+\end{itemize}
+The actor minimizes
+\begin{gather*}
+L_\pi(\boldsymbol{\theta}) = \E_S\bigl[\alpha\ln\pi(A\mid S,\boldsymbol{\theta}) - \hat{q}(S,A,\mathbf{w})\bigr] \\
+A = \tanh\bigl(\mu(S,\boldsymbol{\theta}) + \sigma(S,\boldsymbol{\theta})\,\xi\bigr), \qquad \xi \sim \mathcal{N}(0,1)
+\end{gather*}
+
+\paragraph{The reparameterization trick.} We need $\nabla_{\boldsymbol{\theta}}$ of an expectation over actions sampled from $\pi_{\boldsymbol{\theta}}$. There are two ways:
+\begin{align*}
+\text{log-likelihood:} \quad & \nabla_{\boldsymbol{\theta}}\E_{A\sim\pi_{\boldsymbol{\theta}}}\bigl[f(A)\bigr] = \E_{A\sim\pi_{\boldsymbol{\theta}}}\bigl[f(A)\,\nabla_{\boldsymbol{\theta}}\ln\pi_{\boldsymbol{\theta}}(A)\bigr] \\
+\text{pathwise:} \quad & \nabla_{\boldsymbol{\theta}}\E_{A\sim\pi_{\boldsymbol{\theta}}}\bigl[f(A)\bigr] = \E_{\xi\sim\mathcal{N}(0,1)}\Bigl[\nabla_af(a)\big|_{a=\mu_{\boldsymbol{\theta}}+\sigma_{\boldsymbol{\theta}}\xi}\,\nabla_{\boldsymbol{\theta}}\bigl(\mu_{\boldsymbol{\theta}} + \sigma_{\boldsymbol{\theta}}\xi\bigr)\Bigr]
+\end{align*}
+The pathwise form writes the action as a deterministic function of the parameters and of independent noise, $A = \mu_{\boldsymbol{\theta}} + \sigma_{\boldsymbol{\theta}}\xi$ with $\xi \sim \mathcal{N}(0,1)$. The log-likelihood estimator is REINFORCE and needs only $\ln\pi$; the pathwise one needs $\nabla_af$, here the critic, and the gradient flows through the sampled action, as in DDPG. Both are unbiased, but the pathwise estimate usually has a much lower variance, which is why SAC and DDPG can learn from small batches of a replay buffer. It is exactly the trick of variational autoencoders (Kingma \& Welling, 2014), where $z = \mu + \sigma\xi$ and the gradient flows through the sample into the encoder; in SAC it flows through the critic into the actor.
+\end{optblock}
+
+\section{Deep RL: which algorithm?}
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{4.6cm}p{3.8cm}p{4.2cm}}
+\toprule
+\textbf{Problem} & \textbf{A good first choice} & \textbf{Why} \\
+\midrule
+discrete actions, deterministic policy is fine & DQN, Double DQN & off-policy, data-efficient \\
+discrete actions, stochastic policy needed & PPO & robust, simple \\
+continuous actions, cheap simulator & PPO with a Gaussian actor & robust, easy to parallelize \\
+continuous actions, expensive data & TD3 or SAC & off-policy, replay buffer \\
+\bottomrule
+\end{tabular}
+\caption{Rules of thumb: start from a tested library, then tune on the problem.}
+\label{tab:which_algorithm}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{lllll}
+\toprule
+\textbf{Algorithm} & \textbf{Actions} & \textbf{Policy} & \textbf{Critic} & \textbf{Data} \\
+\midrule
+DQN & discrete & greedy on $\hat{q}$ & $\hat{q}$, target network & off-policy, replay \\
+A2C & both & stochastic $\pi$ & $\hat{v}$ & on-policy, parallel \\
+PPO & both & stochastic $\pi$ & $\hat{v}$ & on-policy, $K$ epochs \\
+DDPG, TD3 & continuous & deterministic $\mu$ & $\hat{q}$ (two in TD3) & off-policy, replay \\
+SAC & continuous & stochastic $\pi$ + entropy & two $\hat{q}$ & off-policy, replay \\
+\bottomrule
+\end{tabular}
+\caption{The big picture of deep RL: everything is built from the pieces of the course (TD targets, baselines and advantages, replay, target networks, actor and critic).}
+\label{tab:deep_rl_big_picture}
+\end{table}

@@ -1,0 +1,150 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {15}Summary of Part II: Approximate Methods and Deep RL}{129}{chapter.15}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\newlabel{ch:summary-part2}{{15}{129}{Summary of Part II: Approximate Methods and Deep RL}{chapter.15}{}}
+\newlabel{ch:summary-part2@cref}{{[chapter][15][]15}{[1][129][]129}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.1}Which Method to Use?}{129}{section.15.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {15.1}{\ignorespaces A map of the methods of Part II.}}{129}{figure.caption.133}\protected@file@percent }
+\newlabel{fig:method-map-part2}{{15.1}{129}{A map of the methods of Part II}{figure.caption.133}{}}
+\newlabel{fig:method-map-part2@cref}{{[figure][1][15]15.1}{[1][129][]129}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.2}From TD(0) to Monte Carlo: $n$-step and $\lambda $}{130}{section.15.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {15.2}{\ignorespaces $n$ and $\lambda $ interpolate between TD(0) and Monte Carlo; the best value is usually in the middle.}}{130}{figure.caption.134}\protected@file@percent }
+\newlabel{fig:n-lambda-spectrum}{{15.2}{130}{$n$ and $\lambda $ interpolate between TD(0) and Monte Carlo; the best value is usually in the middle}{figure.caption.134}{}}
+\newlabel{fig:n-lambda-spectrum@cref}{{[figure][2][15]15.2}{[1][129][]130}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.1}{\ignorespaces $n$-step returns and $\lambda $-return.}}{130}{table.caption.135}\protected@file@percent }
+\newlabel{tab:sum-returns}{{15.1}{130}{$n$-step returns and $\lambda $-return}{table.caption.135}{}}
+\newlabel{tab:sum-returns@cref}{{[table][1][15]15.1}{[1][130][]130}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.2}{\ignorespaces Forward and backward views of TD($\lambda $).}}{130}{table.caption.136}\protected@file@percent }
+\newlabel{tab:sum-forward-backward}{{15.2}{130}{Forward and backward views of TD($\lambda $)}{table.caption.136}{}}
+\newlabel{tab:sum-forward-backward@cref}{{[table][2][15]15.2}{[1][130][]130}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.3}{\ignorespaces Eligibility traces: between visits all of them decay by $\gamma \lambda $, $E_t(s) = \gamma \lambda E_{t-1}(s) + \mathds  {1}(S_t = s)$ (accumulating). For SARSA($\lambda $) there is one trace per pair, $E_t(s,a)$; with function approximation one per weight, $\mathbf  {E}_t = \gamma \lambda \mathbf  {E}_{t-1} + \nabla \hat  {v}(S_t,\mathbf  {w})$.}}{131}{table.caption.137}\protected@file@percent }
+\newlabel{tab:sum-traces}{{15.3}{131}{Eligibility traces: between visits all of them decay by $\gamma \lambda $, $E_t(s) = \gamma \lambda E_{t-1}(s) + \mathds {1}(S_t = s)$ (accumulating). For SARSA($\lambda $) there is one trace per pair, $E_t(s,a)$; with function approximation one per weight, $\mathbf {E}_t = \gamma \lambda \mathbf {E}_{t-1} + \nabla \hat {v}(S_t,\mathbf {w})$}{table.caption.137}{}}
+\newlabel{tab:sum-traces@cref}{{[table][3][15]15.3}{[1][130][]131}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.3}Value Function Approximation}{131}{section.15.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {15.3.1}Targets and convergence}{131}{subsection.15.3.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.4}{\ignorespaces Targets with function approximation. Semi-gradient: the target depends on $\mathbf  {w}$, but its gradient is ignored.}}{131}{table.caption.138}\protected@file@percent }
+\newlabel{tab:sum-vfa-targets}{{15.4}{131}{Targets with function approximation. Semi-gradient: the target depends on $\mathbf {w}$, but its gradient is ignored}{table.caption.138}{}}
+\newlabel{tab:sum-vfa-targets@cref}{{[table][4][15]15.4}{[1][131][]131}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.5}{\ignorespaces Convergence with function approximation. LSPI chatters near $q_*$ with linear features, as SARSA. Deadly triad \opt  : function approximation + bootstrapping + off-policy training can make the weights diverge.}}{132}{table.caption.139}\protected@file@percent }
+\newlabel{tab:sum-vfa-convergence}{{15.5}{132}{Convergence with function approximation. LSPI chatters near $q_*$ with linear features, as SARSA. Deadly triad \opt : function approximation + bootstrapping + off-policy training can make the weights diverge}{table.caption.139}{}}
+\newlabel{tab:sum-vfa-convergence@cref}{{[table][5][15]15.5}{[1][131][]132}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {15.3.2}Features and batch methods}{132}{subsection.15.3.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.6}{\ignorespaces Feature design: generalization vs discrimination.}}{132}{table.caption.140}\protected@file@percent }
+\newlabel{tab:sum-features}{{15.6}{132}{Feature design: generalization vs discrimination}{table.caption.140}{}}
+\newlabel{tab:sum-features@cref}{{[table][6][15]15.6}{[1][132][]132}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.7}{\ignorespaces Least-squares methods: best fit to all the data, no step size, $O(d^3)$ to solve.}}{132}{table.caption.141}\protected@file@percent }
+\newlabel{tab:sum-least-squares}{{15.7}{132}{Least-squares methods: best fit to all the data, no step size, $O(d^3)$ to solve}{table.caption.141}{}}
+\newlabel{tab:sum-least-squares@cref}{{[table][7][15]15.7}{[1][132][]132}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.8}{\ignorespaces Incremental vs batch methods.}}{133}{table.caption.142}\protected@file@percent }
+\newlabel{tab:sum-batch}{{15.8}{133}{Incremental vs batch methods}{table.caption.142}{}}
+\newlabel{tab:sum-batch@cref}{{[table][8][15]15.8}{[1][132][]133}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.4}Deep Q-Network}{133}{section.15.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.9}{\ignorespaces DQN: every problem and its fix. In the ablation, experience replay matters most; Rainbow \opt  \ adds prioritized replay, dueling, multi-step, distributional, noisy nets.}}{133}{table.caption.143}\protected@file@percent }
+\newlabel{tab:sum-dqn}{{15.9}{133}{DQN: every problem and its fix. In the ablation, experience replay matters most; Rainbow \opt \ adds prioritized replay, dueling, multi-step, distributional, noisy nets}{table.caption.143}{}}
+\newlabel{tab:sum-dqn@cref}{{[table][9][15]15.9}{[1][133][]133}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.5}Policy Gradient}{134}{section.15.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.10}{\ignorespaces Value-based vs policy-based; actor-critic methods learn both.}}{134}{table.caption.144}\protected@file@percent }
+\newlabel{tab:sum-vb-vs-pb}{{15.10}{134}{Value-based vs policy-based; actor-critic methods learn both}{table.caption.144}{}}
+\newlabel{tab:sum-vb-vs-pb@cref}{{[table][10][15]15.10}{[1][133][]134}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.11}{\ignorespaces Objectives: for all three, $\nabla J(\boldsymbol  {\theta }) \propto \DOTSB \sum@ \slimits@ _s\mu (s)\DOTSB \sum@ \slimits@ _aq_\pi (s,a)\nabla \pi (a\mid s,\boldsymbol  {\theta })$ (policy gradient theorem): no derivative of $\mu $.}}{134}{table.caption.145}\protected@file@percent }
+\newlabel{tab:sum-objectives}{{15.11}{134}{Objectives: for all three, $\nabla J(\boldsymbol {\theta }) \propto \sum _s\mu (s)\sum _aq_\pi (s,a)\nabla \pi (a\mid s,\boldsymbol {\theta })$ (policy gradient theorem): no derivative of $\mu $}{table.caption.145}{}}
+\newlabel{tab:sum-objectives@cref}{{[table][11][15]15.11}{[1][134][]134}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.12}{\ignorespaces Main policy parameterizations: the algorithms only need the score, so they do not change with the policy.}}{134}{table.caption.146}\protected@file@percent }
+\newlabel{tab:sum-scores}{{15.12}{134}{Main policy parameterizations: the algorithms only need the score, so they do not change with the policy}{table.caption.146}{}}
+\newlabel{tab:sum-scores@cref}{{[table][12][15]15.12}{[1][134][]134}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.13}{\ignorespaces All the policy gradient methods follow $\nabla J \propto \mathbb  {E}_\pi [\,q_\pi (S_t,A_t)\nabla \ln \pi (A_t\mid S_t,\boldsymbol  {\theta })]$ and differ in what they use in place of $q_\pi $. A baseline $b(s)$ that does not depend on the action adds no bias and reduces the variance.}}{135}{table.caption.147}\protected@file@percent }
+\newlabel{tab:sum-pg-family}{{15.13}{135}{All the policy gradient methods follow $\nabla J \propto \E _\pi [\,q_\pi (S_t,A_t)\nabla \ln \pi (A_t\mid S_t,\boldsymbol {\theta })]$ and differ in what they use in place of $q_\pi $. A baseline $b(s)$ that does not depend on the action adds no bias and reduces the variance}{table.caption.147}{}}
+\newlabel{tab:sum-pg-family@cref}{{[table][13][15]15.13}{[1][134][]135}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.6}Actor-Critic}{135}{section.15.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.14}{\ignorespaces Monte Carlo vs TD for the actor.}}{135}{table.caption.148}\protected@file@percent }
+\newlabel{tab:sum-mc-vs-td-actor}{{15.14}{135}{Monte Carlo vs TD for the actor}{table.caption.148}{}}
+\newlabel{tab:sum-mc-vs-td-actor@cref}{{[table][14][15]15.14}{[1][135][]135}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.15}{\ignorespaces Actor and critic: a guideline. The TD error with the true $v_\pi $ is an unbiased estimate of the advantage $A_\pi (s,a) = q_\pi (s,a) - v_\pi (s)$.}}{135}{table.caption.149}\protected@file@percent }
+\newlabel{tab:sum-actor-critic}{{15.15}{135}{Actor and critic: a guideline. The TD error with the true $v_\pi $ is an unbiased estimate of the advantage $A_\pi (s,a) = q_\pi (s,a) - v_\pi (s)$}{table.caption.149}{}}
+\newlabel{tab:sum-actor-critic@cref}{{[table][15][15]15.15}{[1][135][]135}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.7}Deep Actor-Critic}{136}{section.15.7}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.16}{\ignorespaces The three deep learning problems of actor-critic methods. With networks the updates are written as losses: critic $\frac  {1}{2}(y - \hat  {v}(S,\mathbf  {w}))^2$, actor $-\delta \ln \pi (A\mid S,\boldsymbol  {\theta })$, with $y$ and $\delta $ treated as numbers (semi-gradient).}}{136}{table.caption.150}\protected@file@percent }
+\newlabel{tab:sum-deep-ac-problems}{{15.16}{136}{The three deep learning problems of actor-critic methods. With networks the updates are written as losses: critic $\frac {1}{2}(y - \hat {v}(S,\mathbf {w}))^2$, actor $-\delta \ln \pi (A\mid S,\boldsymbol {\theta })$, with $y$ and $\delta $ treated as numbers (semi-gradient)}{table.caption.150}{}}
+\newlabel{tab:sum-deep-ac-problems@cref}{{[table][16][15]15.16}{[1][135][]136}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.17}{\ignorespaces Reusing data: close in $\boldsymbol  {\theta }$ is not close in $\pi $, so the change of the policy is limited.}}{136}{table.caption.151}\protected@file@percent }
+\newlabel{tab:sum-trpo-ppo}{{15.17}{136}{Reusing data: close in $\boldsymbol {\theta }$ is not close in $\pi $, so the change of the policy is limited}{table.caption.151}{}}
+\newlabel{tab:sum-trpo-ppo@cref}{{[table][17][15]15.17}{[1][136][]136}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.8}Continuous Actions}{136}{section.15.8}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.18}{\ignorespaces Stochastic vs deterministic actors. SAC \opt  : stochastic actor trained off-policy, two $\hat  {q}$ critics, entropy bonus, reparameterization trick.}}{136}{table.caption.152}\protected@file@percent }
+\newlabel{tab:sum-stoch-det}{{15.18}{136}{Stochastic vs deterministic actors. SAC \opt : stochastic actor trained off-policy, two $\hat {q}$ critics, entropy bonus, reparameterization trick}{table.caption.152}{}}
+\newlabel{tab:sum-stoch-det@cref}{{[table][18][15]15.18}{[1][136][]136}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.19}{\ignorespaces The big picture of deep RL. First choices: DQN for discrete actions with a deterministic policy, PPO for a stochastic policy or a cheap simulator, TD3 or SAC for continuous actions with expensive data.}}{137}{table.caption.153}\protected@file@percent }
+\newlabel{tab:sum-deep-rl}{{15.19}{137}{The big picture of deep RL. First choices: DQN for discrete actions with a deterministic policy, PPO for a stochastic policy or a cheap simulator, TD3 or SAC for continuous actions with expensive data}{table.caption.153}{}}
+\newlabel{tab:sum-deep-rl@cref}{{[table][19][15]15.19}{[1][136][]137}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.9}Overview of the Algorithms}{137}{section.15.9}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.20}{\ignorespaces Main properties of the algorithms of Part II.}}{137}{table.caption.154}\protected@file@percent }
+\newlabel{tab:algo-overview-part2}{{15.20}{137}{Main properties of the algorithms of Part II}{table.caption.154}{}}
+\newlabel{tab:algo-overview-part2@cref}{{[table][20][15]15.20}{[1][137][]137}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.10}Update Rules}{137}{section.15.10}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {15.21}{\ignorespaces Signal and direction of the update rules of Part II (``/'': actor / critic, or the two parameter vectors).}}{138}{table.caption.155}\protected@file@percent }
+\newlabel{tab:update-rules-part2}{{15.21}{138}{Signal and direction of the update rules of Part II (``/'': actor / critic, or the two parameter vectors)}{table.caption.155}{}}
+\newlabel{tab:update-rules-part2@cref}{{[table][21][15]15.21}{[1][137][]138}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {15.11}Pseudocode of All the Algorithms}{138}{section.15.11}\protected@file@percent }
+\newlabel{sec:all-pseudocode-part2}{{15.11}{138}{Pseudocode of All the Algorithms}{section.15.11}{}}
+\newlabel{sec:all-pseudocode-part2@cref}{{[section][11][15]15.11}{[1][138][]138}{}{}{}}
+\gdef \LT@ii {\LT@entry 
+    {1}{94.2037pt}\LT@entry 
+    {1}{332.58765pt}}
+\@writefile{lot}{\contentsline {table}{\numberline {15.22}{\ignorespaces Pseudocode of the algorithms of Part II.}}{139}{table.15.22}\protected@file@percent }
+\newlabel{tab:all-pseudocode-part2}{{15.22}{139}{Pseudocode of All the Algorithms}{table.15.22}{}}
+\newlabel{tab:all-pseudocode-part2@cref}{{[table][22][15]15.22}{[1][138][]139}{}{}{}}
+\@setckpt{chapters/14_summary_part2}{
+\setcounter{page}{144}
+\setcounter{equation}{0}
+\setcounter{enumi}{2}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{15}
+\setcounter{section}{11}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{2}
+\setcounter{table}{22}
+\setcounter{parentequation}{0}
+\setcounter{section@level}{1}
+\setcounter{Item}{20}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{169}
+\setcounter{float@type}{32}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{caption@flags}{0}
+\setcounter{continuedfloat}{0}
+\setcounter{tcbbreakpart}{1}
+\setcounter{tcblayer}{0}
+\setcounter{tcolorbox@number}{78}
+\setcounter{tcbrastercolumn}{1}
+\setcounter{tcbrasterrow}{1}
+\setcounter{tcbrasternum}{1}
+\setcounter{tcbraster}{0}
+\setcounter{lstnumber}{1}
+\setcounter{tcblisting}{0}
+\setcounter{subfigure}{0}
+\setcounter{subtable}{0}
+\setcounter{LT@tables}{2}
+\setcounter{LT@chunks}{4}
+\setcounter{tcb@cnt@esempio}{0}
+\setcounter{tcb@cnt@algobox}{0}
+\setcounter{tcb@cnt@defbox}{0}
+\setcounter{theorem}{0}
+\setcounter{lstlisting}{0}
+}

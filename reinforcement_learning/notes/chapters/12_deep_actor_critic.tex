@@ -1,0 +1,274 @@
+% !TEX root = ../main.tex
+\chapter{Deep Actor-Critic: A2C and PPO}
+In the previous chapter actor and critic were linear functions (or tables). As DQN did for Q-learning, we now replace them with \textbf{neural networks}. The updates stay the same, but deep learning brings three new problems: A2C fixes them for the one-step (advantage) actor-critic, PPO goes further and reuses each batch of data several times.
+
+This chapter is about \textbf{discrete actions}; the state can be continuous in both cases (Mountain Car, images). Discrete or continuous refers to the actions, not to be confused with continuing tasks:
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{2.2cm}p{5.4cm}p{5.4cm}}
+\toprule
+ & \textbf{Discrete actions} & \textbf{Continuous actions} \\
+\midrule
+examples & left/right; the 18 actions of the Atari joystick & a steering angle; the 7 torques of a robot arm \\
+policy & softmax: one probability per action & Gaussian: a mean $\mu$ and a spread $\sigma$ \\
+algorithms & DQN family, A2C, PPO & Gaussian A2C and PPO, DDPG, TD3, SAC \\
+\bottomrule
+\end{tabular}
+\caption{Discrete vs continuous actions.}
+\label{tab:discrete_continuous}
+\end{table}
+
+\section{Actor-critic with neural networks}
+Tables have $|\mathcal{S}|\times|\mathcal{A}|$ entries and do not generalize; linear functions need hand-designed features (e.g.\ tile coding). Neural networks learn the features from the raw state, as in DQN, and can represent non-linear policies. Actor and critic can be:
+\begin{itemize}
+    \item \textbf{two separate networks}, $\boldsymbol{\theta}$ for the actor and $\mathbf{w}$ for the critic: the simplest option, the algorithms of the previous chapter with networks in place of the linear functions;
+    \item \textbf{one network with two heads}: the first layers are shared (features useful for both), cheaper. A3C on Atari used it.
+\end{itemize}
+Either way there are two outputs, $\pi(\cdot\mid s)$ (a softmax over the actions) and $\hat{v}(s)$, and two losses.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/chapter12/two_networks.png}
+    \caption{Two networks (left) or one network with a shared body and two heads (right).}
+    \label{fig:two_networks}
+\end{figure}
+
+\subsection{The same updates, as losses}
+With a network we cannot write $\nabla\hat{v}$ by hand (in the linear case it was $\mathbf{x}(s)$), so we give the library a \textbf{loss}: it computes the gradient by backpropagation and makes the update. The one-step updates of the previous chapter become
+\begin{align*}
+\text{critic:} \quad & \mathbf{w} \leftarrow \mathbf{w} + \alpha^{\mathbf{w}}\delta\,\nabla\hat{v}(S,\mathbf{w}) & &\Longleftrightarrow & L_v(\mathbf{w}) &= \tfrac{1}{2}\bigl(y - \hat{v}(S,\mathbf{w})\bigr)^2 \\
+\text{actor:} \quad & \boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha^{\boldsymbol{\theta}}\delta\,\nabla\ln\pi(A\mid S,\boldsymbol{\theta}) & &\Longleftrightarrow & L_\pi(\boldsymbol{\theta}) &= -\,\delta\,\ln\pi(A\mid S,\boldsymbol{\theta})
+\end{align*}
+with $y = R + \gamma\hat{v}(S',\mathbf{w})$ ($\hat{v} = 0$ at the end of the episode) and $\delta = y - \hat{v}(S,\mathbf{w})$. Indeed
+\[
+\mathbf{w} \leftarrow \mathbf{w} - \alpha\nabla_{\mathbf{w}}L_v(\mathbf{w}) = \mathbf{w} + \alpha\,\delta\,\nabla\hat{v}(S,\mathbf{w})
+\]
+only if $y$ and $\delta$ are treated as \textbf{plain numbers} (no gradient flows through them): this is the semi-gradient of the VFA chapter. The loss is just how we ask the library for the update; the actor's loss has a minus sign because libraries minimize while we want to maximize $J$.
+
+\section{Three deep learning problems}
+Can we simply run the advantage actor-critic with networks, updating at every step? As for DQN, RL and deep learning do not fit together easily:
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{2.6cm}p{5.6cm}p{4.6cm}}
+\toprule
+\textbf{Problem} & \textbf{What goes wrong} & \textbf{What we do} \\
+\midrule
+1. correlated data & consecutive steps are almost the same state, while SGD expects independent samples & many environments in parallel \\
+2. on-policy & a replay buffer holds data from old policies, while the policy gradient needs data from the current $\pi$ & use each batch once (A2C), or correct with importance sampling (PPO) \\
+3. high variance & one sample with a large return can dominate the whole mini-batch & normalize, $n$-step returns, Adam \\
+\bottomrule
+\end{tabular}
+\caption{The three deep learning problems of actor-critic methods.}
+\label{tab:dl_problems}
+\end{table}
+
+Problem 1 is the one met with DQN: along a trajectory the samples are not i.i.d., SGD keeps pushing $\mathbf{w}$ the same way and forgets the states seen long ago; moreover, doing control, the policy and so the state distribution change over time. DQN breaks the correlations with experience replay, but replay is \textbf{off-policy} (the stored data come from older policies): fine for Q-learning, not for the policy gradient theorem, which needs actions sampled from the current $\pi$ (problem 2).
+
+\section{A2C: advantage actor-critic}
+\textbf{A2C} is the advantage actor-critic of the previous chapter with networks, plus a fix for each problem.
+
+\paragraph{1. Many actors in parallel.} $N$ copies of the same environment (same task, different random seeds) are run with the current policy, each for $n$ steps; the $N$ pieces of experience form one batch, the gradients are averaged and $\boldsymbol{\theta}, \mathbf{w}$ are updated. Different environments are at different points of different episodes, so the batch is much less correlated, without a replay buffer. In A3C (Mnih et al., 2016) the workers update asynchronously; A2C is the synchronous version, simpler and as good in practice. With only one real system we can collect several episodes with the current policy before each update (slower), or reuse old data with a correction (PPO).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    env/.style={draw, thick, gray!70!black, fill=gray!10, rounded corners=2pt, minimum width=2.2cm, minimum height=0.6cm, font=\small},
+    run/.style={draw, thick, blue!60!black, fill=blue!6, rounded corners=2pt, minimum width=2.6cm, minimum height=0.6cm, font=\small},
+    arr/.style={-{Latex[length=2mm]}, thick, gray!70!black}
+]
+\foreach \i in {1,...,4}{
+  \node[env] (E\i) at (0,-\i*0.85) {environment \i};
+  \node[run] (N\i) at (3.3,-\i*0.85) {$n$ steps with $\pi_{\boldsymbol{\theta}}$};
+  \draw[arr] (E\i) -- (N\i);
+}
+\node[draw, thick, orange!70!black, fill=orange!8, rounded corners=2pt, align=center, font=\small, minimum height=1.2cm] (B) at (7.3,-2.125) {one batch:\\average the gradients};
+\node[draw, thick, green!50!black, fill=green!8, rounded corners=2pt, align=center, font=\small, minimum height=1.2cm] (U) at (10.2,-2.125) {update\\$\boldsymbol{\theta}, \mathbf{w}$};
+\foreach \i in {1,...,4}{ \draw[arr] (N\i.east) -- (B.west); }
+\draw[arr] (B) -- (U);
+\end{tikzpicture}
+\caption{Many actors in parallel: different environments give less correlated data, without a replay buffer.}
+\label{fig:parallel_envs}
+\end{figure}
+
+\paragraph{2. Stay on-policy.} Every batch is collected with the current $\boldsymbol{\theta}$, used for \textbf{one gradient step} and then thrown away: after the step the policy has changed and the data are off-policy. A2C is on-policy by construction, with no replay buffer and no correction; the parallel environments make each fresh batch large and varied enough. The price is that every sample is used only once.
+
+\paragraph{3. Normalize the advantages.} The advantages are normalized over the batch,
+\[
+\hat{A}_i \leftarrow \frac{\hat{A}_i - \mathrm{mean}(\hat{A})}{\mathrm{std}(\hat{A})}
+\]
+the whitening of the policy gradient chapter: the update no longer depends on the scale of the rewards and a single sample with a large advantage cannot dominate the batch. The mean part is one more baseline for the whole batch, on top of $\hat{v}(S)$ (samples worse than the batch average become negative); the std part is a rescaling, like an adaptive step size.
+
+\paragraph{3. $n$-step or $\lambda$-returns.} Each worker stores its $n$ steps: at update time the future rewards are known, so the targets are computed in the \textbf{forward view}, with the $n$-step return bootstrapping from the critic,
+\[
+G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1}R_{t+n} + \gamma^n\hat{v}(S_{t+n},\mathbf{w}), \qquad \hat{A}_t = G_{t:t+n} - \hat{v}(S_t,\mathbf{w})
+\]
+$n = 1$ gives the one-step actor-critic, $n$ = end of the episode REINFORCE with baseline (A3C used $n = 5$). The backward view with traces is not needed: we update on a batch, and the future is already stored.
+\begin{optblock}
+The $\lambda$-mix of the TD errors (\textbf{GAE}, generalized advantage estimation, Schulman et al., 2016)
+\[
+\hat{A}_t = \sum_{l=0}^{n-1}(\gamma\lambda)^l\,\delta_{t+l}, \qquad \delta_t = R_{t+1} + \gamma\hat{v}(S_{t+1},\mathbf{w}) - \hat{v}(S_t,\mathbf{w})
+\]
+is the forward view of TD($\lambda$) on the stored steps: $\lambda = 0$ gives $\delta_t$, $\lambda = 1$ the return up to the last stored step minus $\hat{v}(S_t)$. PPO uses it by default ($\lambda = 0.95$).
+\end{optblock}
+
+\begin{algobox}{A2C: advantage actor-critic with neural networks ($N$ environments, $n$ steps) \opt}
+\raggedright
+Input: networks $\pi(a\mid s,\boldsymbol{\theta})$, $\hat{v}(s,\mathbf{w})$; $N$ environments; $n$; $c_v$; optimizer (Adam)
+
+\medskip
+Loop (for each iteration):\\
+\hspace*{1.5em}In each of the $N$ environments: run $n$ steps with $\pi(\cdot\mid\cdot,\boldsymbol{\theta})$, store $S_t, A_t, R_{t+1}$\\
+\hspace*{1.5em}$G \leftarrow \hat{v}(S_n,\mathbf{w})$ (0 if terminal); for $t = n-1,\dots,0$: \; $G \leftarrow R_{t+1} + \gamma G$, \; $G_t \leftarrow G$\\
+\hspace*{1.5em}$\hat{A}_t \leftarrow G_t - \hat{v}(S_t,\mathbf{w})$, then normalize $\hat{A}$ over the batch \hfill (advantage estimate)\\
+\hspace*{1.5em}$L \leftarrow -\sum_t\hat{A}_t\ln\pi(A_t\mid S_t,\boldsymbol{\theta}) + c_v\sum_t\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)^2$ \hfill (one loss for both)\\
+\hspace*{1.5em}One gradient step on $L$ (both $\boldsymbol{\theta}$ and $\mathbf{w}$), then the data are thrown away
+\end{algobox}
+The weight $c_v$ of the critic's loss is a tuning knob (typically 0.5). With one network with two heads the shared layers move along actor gradient $+\,c_v\times$ critic gradient, so $c_v$ decides whom the shared features serve; with two networks it only rescales the critic's gradient, like its step size (and Adam, which rescales the gradients, almost cancels it).
+
+A2C solves problem 1 mostly, reduces problem 3 without removing it, and accepts problem 2 without solving it: every batch is used once and thrown away.
+
+\section{Reusing data}
+Collecting data is expensive (a real robot, a game server, people rating the answers of a chatbot), so we would like to take $K$ gradient steps on the same batch. After the first step $\boldsymbol{\theta} \ne \boldsymbol{\theta}_{\text{old}}$: the batch was collected by $\pi_{\text{old}}$, not by the policy we are improving, so the data are off-policy. The tool to correct this is \textbf{importance sampling}:
+\[
+\E_{A\sim b}\Bigl[\frac{\pi(A\mid s)}{b(A\mid s)}\,X(A)\Bigr] = \E_{A\sim\pi}\bigl[X(A)\bigr]
+\]
+the samples $\pi$ likes more count more, those it likes less count less. Off-policy Monte Carlo weights the return $G_t$ by the product of one ratio per step, $\rho_{t:T-1} = \prod_{k=t}^{T-1}\pi(A_k\mid S_k)/b(A_k\mid S_k)$: the longer the episode, the more extreme the weights, with a huge variance, and with networks one huge weight can wreck the network in one step (problem 3). We simplify with a \textbf{one-step approximation}: each step gets only its own ratio times its advantage, as TD instead of Monte Carlo to reduce the variance.
+
+\subsection{The surrogate objective}
+With the batch of $\pi_{\text{old}}$ (i.e.\ $b = \pi_{\text{old}}$, our own policy a few updates ago) the policy gradient reweights each action by its ratio:
+\begin{align*}
+\nabla J(\boldsymbol{\theta}) &\approx \hat{\E}_{\pi_{\text{old}}}\Bigl[\frac{\pi(A_t\mid S_t,\boldsymbol{\theta})}{\pi_{\text{old}}(A_t\mid S_t)}\,\hat{A}_t\,\nabla\ln\pi(A_t\mid S_t,\boldsymbol{\theta})\Bigr] \\
+&= \hat{\E}_{\pi_{\text{old}}}\Bigl[\frac{\nabla\pi(A_t\mid S_t,\boldsymbol{\theta})}{\pi_{\text{old}}(A_t\mid S_t)}\,\hat{A}_t\Bigr]
+= \nabla_{\boldsymbol{\theta}}\,\hat{\E}_{\pi_{\text{old}}}\bigl[r_t(\boldsymbol{\theta})\,\hat{A}_t\bigr]
+\end{align*}
+since $(\pi/\pi_{\text{old}})\nabla\ln\pi = \nabla\pi/\pi_{\text{old}}$. It is the gradient of a function of $\boldsymbol{\theta}$ that we can maximize with the old batch:
+\begin{defbox}{Probability ratio and surrogate objective}
+\[
+r_t(\boldsymbol{\theta}) = \frac{\pi(A_t\mid S_t,\boldsymbol{\theta})}{\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})}, \qquad L(\boldsymbol{\theta}) = \hat{\E}_t\bigl[r_t(\boldsymbol{\theta})\,\hat{A}_t\bigr]
+\]
+where $\hat{\E}_t$ is the average over the batch and $\hat{A}_t$ estimates how much better $A_t$ is than what $\pi_{\text{old}}$ does on average in $S_t$.
+\end{defbox}
+At $\boldsymbol{\theta} = \boldsymbol{\theta}_{\text{old}}$, $r_t = 1$ and $\nabla L$ is exactly the policy gradient of A2C. Away from $\boldsymbol{\theta}_{\text{old}}$ it is only an approximation, because the states still come from $\pi_{\text{old}}$. The naive algorithm, $K$ epochs of gradient ascent on the surrogate with the same batch (\optbegin in detail: collect a batch with $\pi_{\text{old}}$, store $\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$, compute $\hat{A}_t$ with the critic, then $K$ epochs of $\boldsymbol{\theta} \leftarrow \boldsymbol{\theta} + \alpha\nabla\hat{\E}_t[r_t(\boldsymbol{\theta})\hat{A}_t]$\optendinline), has nothing that stops $\boldsymbol{\theta}$ from going far from $\boldsymbol{\theta}_{\text{old}}$: the ratios of some actions grow, a few lucky samples decide the next steps, and the surrogate is no longer a good approximation. Reusing data is fine only as long as $\pi$ stays close to $\pi_{\text{old}}$.
+
+\section{Trust regions: TRPO}
+Limiting the change of the parameters is not enough: \textbf{close in $\boldsymbol{\theta}$ is not close in $\pi$}. The same step $\Delta\boldsymbol{\theta}$ can change the policy a lot where the softmax is steep and almost nothing where it is saturated (Figure~\ref{fig:close_in_theta}). We must limit the change of the \textbf{policy}, measured with the KL divergence.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.6\textwidth]{figures/chapter12/close_in_theta.png}
+    \caption{Two-action softmax: the same step $\Delta\boldsymbol{\theta} = (0.5,-0.5)$ moves $\pi(\text{right})$ from 0.5 to 0.73 (KL $= 0.12$) or from 0.998 to 0.999 (KL $= 0.0009$).}
+    \label{fig:close_in_theta}
+\end{figure}
+
+\begin{defbox}{Kullback--Leibler divergence}
+\[
+\mathrm{KL}(p\,\|\,q) = \sum_a p(a)\ln\frac{p(a)}{q(a)} \;\ge\; 0, \qquad = 0 \text{ only if } p = q
+\]
+It grows as the two distributions move apart, and it is not symmetric: $\mathrm{KL}(p\,\|\,q) \ne \mathrm{KL}(q\,\|\,p)$. For policies $p = \pi_{\text{old}}(\cdot\mid s)$ and $q = \pi(\cdot\mid s)$, in each visited state: it measures how much the policy changed, not the parameters.
+\end{defbox}
+
+\textbf{TRPO} (trust region policy optimization, Schulman et al., 2015; based on the natural policy gradient of Kakade, 2001) improves the surrogate but stays in a \textbf{trust region} around $\pi_{\text{old}}$:
+\[
+\max_{\boldsymbol{\theta}}\;\hat{\E}_t\bigl[r_t(\boldsymbol{\theta})\hat{A}_t\bigr] \quad \text{subject to} \quad \hat{\E}_t\Bigl[\mathrm{KL}\bigl(\pi(\cdot\mid S_t,\boldsymbol{\theta}_{\text{old}})\,\big\|\,\pi(\cdot\mid S_t,\boldsymbol{\theta})\bigr)\Bigr] \le \kappa
+\]
+with $\kappa$ small (e.g.\ 0.01): the new policy may differ from the old one only a little, in every visited state. It is robust and can reuse the data safely, but it is a constrained optimization with a network inside, solved with second-order maths (the maths is optional and not reported here).
+
+\paragraph{TRPO relaxed.} The classic way to handle a constraint is to move it into the objective with a weight $\beta$ (a Lagrange multiplier), as a penalty on the change of the policy (similar to regularization):
+\[
+L(\boldsymbol{\theta}) = \hat{\E}_t\bigl[r_t(\boldsymbol{\theta})\hat{A}_t\bigr] - \beta\,\hat{\E}_t\Bigl[\mathrm{KL}\bigl(\pi(\cdot\mid S_t,\boldsymbol{\theta}_{\text{old}})\,\big\|\,\pi(\cdot\mid S_t,\boldsymbol{\theta})\bigr)\Bigr]
+\]
+$\beta$ is tricky to pick: too low and $\pi$ runs away from $\pi_{\text{old}}$ again, too high and we do not learn at all. It can be adapted (dual gradient descent): maximize $L$, then increase $\beta$ if the KL was too high, decrease it if it was too low. No second-order maths, just gradient ascent; the PPO paper proposes it as an alternative to clipping.
+
+\section{PPO: proximal policy optimization}
+The trouble comes from the samples whose ratio moved too far from 1. Instead of controlling the KL of the whole policy, \textbf{PPO} (Schulman et al., 2017) simply ignores their gradient, with a single number $\epsilon$:
+\begin{defbox}{PPO clipped objective}
+\[
+L^{\text{CLIP}}(\boldsymbol{\theta}) = \hat{\E}_t\Bigl[\min\Bigl(r_t(\boldsymbol{\theta})\hat{A}_t,\;\; \mathrm{clip}\bigl(r_t(\boldsymbol{\theta}),\,1-\epsilon,\,1+\epsilon\bigr)\hat{A}_t\Bigr)\Bigr]
+\]
+\end{defbox}
+By definition of the advantage, maximizing $r_t\hat{A}_t$ makes a good action ($\hat{A}_t > 0$) more likely ($r_t$ grows) and a bad one ($\hat{A}_t < 0$) less likely ($r_t$ drops). The clip sets a maximum displacement of $r_t$, $1 \pm \epsilon$: with $\epsilon = 0.2$ each sample gives a gradient only until it has moved the probability of its action by 20\% in the right direction, so the probabilities change by at most about 20\% per batch (small, safe steps, but not a hard bound: see below).
+\begin{itemize}
+    \item $\hat{A} > 0$, a good action: up to $r = 1+\epsilon$ the objective is the usual surrogate and the gradient pushes $r$ up; beyond $1+\epsilon$ it is flat, no gradient (the sample has done enough). Below 1 (the good action became less likely) there is no clipping, and the gradient pulls it back up.
+    \item $\hat{A} < 0$, a bad action: down to $r = 1-\epsilon$ the gradient pushes $r$ down; below $1-\epsilon$ it is flat. Above 1 (the bad action became more likely) there is no clipping, and the gradient pushes it back down.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter12/ppo_clip_pos.png}
+        \caption{$\hat{A} > 0$}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter12/ppo_clip_neg.png}
+        \caption{$\hat{A} < 0$}
+    \end{subfigure}
+    \caption{Objective of one sample as a function of $r = \pi/\pi_{\text{old}}$ ($\epsilon = 0.2$, $|\hat{A}| = 1$): the PPO objective (green) is flat, with no gradient, only where the sample has already moved its probability by more than $\epsilon$ in the right direction.}
+    \label{fig:ppo_clip}
+\end{figure}
+
+\paragraph{Why the min?} The min takes the more pessimistic of the two terms, the clipped one only when it is smaller. So a bad action that became more likely ($\hat{A} < 0$, $r > 1+\epsilon$) is not clipped: its gradient stays, to undo the mistake. Clipping only removes the gradients that would push further in the direction the sample already went: \textbf{PPO never stops a correction, only an exaggeration}.
+
+\paragraph{Average vs sample.} TRPO and TRPO relaxed reason on average: the KL is an average over the batch, so it can be small while a few samples moved a lot. PPO reasons on each sample: every sample may cause only a small change (Figure~\ref{fig:trpo_vs_ppo}). It is not a hard guarantee like TRPO, but it works well in practice.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/chapter12/trpo_vs_ppo.png}
+    \caption{Ratios $r_t$ of the samples of a batch: TRPO bounds the average change (left), PPO the change of every single sample (right).}
+    \label{fig:trpo_vs_ppo}
+\end{figure}
+
+\begin{algobox}{PPO-Clip (Schulman et al., 2017) \opt}
+\raggedright
+Input: networks $\pi(a\mid s,\boldsymbol{\theta})$, $\hat{v}(s,\mathbf{w})$; clipping $\epsilon$ (e.g.\ 0.2); $K$ epochs; Adam
+
+\medskip
+Loop (for each iteration):\\
+\hspace*{1.5em}$\boldsymbol{\theta}_{\text{old}} \leftarrow \boldsymbol{\theta}$; \; collect $T$ steps with $\pi(\cdot\mid\cdot,\boldsymbol{\theta}_{\text{old}})$, keep $\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$\\
+\hspace*{1.5em}Returns $G_t$ and advantages $\hat{A}_t$ with the critic ($n$-step or GAE); normalize $\hat{A}$\\
+\hspace*{1.5em}For $K$ epochs, for each mini-batch of the same data: \hfill (data reused)\\
+\hspace*{3em}$r_t \leftarrow \pi(A_t\mid S_t,\boldsymbol{\theta})\,/\,\pi(A_t\mid S_t,\boldsymbol{\theta}_{\text{old}})$\\
+\hspace*{3em}$L \leftarrow \sum_t\min\bigl(r_t\hat{A}_t,\; \mathrm{clip}(r_t,1-\epsilon,1+\epsilon)\hat{A}_t\bigr) - c_v\sum_t\bigl(G_t - \hat{v}(S_t,\mathbf{w})\bigr)^2$\\
+\hspace*{3em}One gradient ascent step on $L$ (both $\boldsymbol{\theta}$ and $\mathbf{w}$)
+\end{algobox}
+PPO is A2C that reuses each batch $K$ times, safely: the clipped objective for the actor plus the critic loss of A2C.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.7\textwidth]{figures/chapter12/ppo_corridor.png}
+    \caption{Reusing data on the short corridor of Sutton \& Barto Example 13.1 with a large step size: 10 epochs per batch without clipping (red) keep jumping, PPO (green) learns smoothly.}
+    \label{fig:ppo_corridor}
+\end{figure}
+
+PPO became the default policy gradient method because it is
+\begin{itemize}
+    \item \textbf{simple}: first order, a few lines on top of A2C, with Adam;
+    \item \textbf{data-efficient}: each batch is used $K$ times;
+    \item \textbf{robust}: much less sensitive to the step size than plain policy gradient, so $\alpha$ need not be tuned so carefully.
+\end{itemize}
+It is used in robotics, games (OpenAI Five, Dota~2) and in the fine-tuning of language models with human feedback (RLHF). Details matter, though: normalization, clipping of the value loss, learning-rate schedules (Engstrom et al., 2020); in practice one starts from a tested library.
+
+\section{Summary}
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{2cm}p{5cm}p{5.6cm}}
+\toprule
+ & \textbf{Continuous actions?} & \textbf{Reuses data?} \\
+\midrule
+DQN & no: it needs $\max_a\hat{q}(s,a)$ & yes: replay buffer, off-policy \\
+A2C & yes, with a Gaussian actor & no: each batch used once, on-policy \\
+PPO & yes, with a Gaussian actor & a few epochs per batch, (almost) on-policy \\
+\bottomrule
+\end{tabular}
+\caption{DQN, A2C and PPO.}
+\label{tab:dqn_a2c_ppo}
+\end{table}
+Having both continuous actions and a replay buffer requires an off-policy actor-critic with a $\hat{q}$ critic, as in QAC: DDPG, TD3 and SAC, the subject of the next chapter together with the Gaussian actor.

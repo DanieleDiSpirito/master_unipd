@@ -1,7 +1,8 @@
-\documentclass[11pt,a4paper]{book}   % or report/article
+\documentclass[11pt,a4paper]{book}   % oppure report/article
+\usepackage[a4paper, margin=3cm]{geometry}
 \input{preamble}
 
-\title{Reinforcement Learning Notes}
+\title{Appunti di Reinforcement Learning}
 \author{Maurizio Camposeo \and Daniele Di Spirito}
 \date{\today}
 
@@ -9,17 +10,37 @@
 \maketitle
 \tableofcontents
 
+\chapter*{How to read these notes}
+\addcontentsline{toc}{chapter}{How to read these notes}
+Everything is exam material unless it is marked as optional, following the slides of the course (``OPTIONAL -- not for the exam'', ``context, not for the exam'', and the exam-scope slide at the end of each chapter):
+every optional part has a visible start and end:
+\begin{itemize}
+    \item an optional region starts with \optbegin\ (in a heading, a paragraph title or in the text) and ends with \optend; when the region is a whole section, subsection or paragraph, the end tag is on its own line, right-aligned, after its last line;
+    \item the tag \opt\ in the title of an algorithm box or in the caption of a figure or table marks the whole box, figure or table;
+    \item a block of text with an orange bar on the left is optional from its start label to its end label:
+\end{itemize}
+\begin{optblock}
+An optional block: read it to understand, no need to study it for the exam.
+\end{optblock}
+For the deep RL part (DQN, A2C, PPO, DDPG, TD3, SAC) the professor asks the basic concepts (why networks, what goes wrong and how it is fixed, why PPO clips the ratio, \dots), not the detailed pseudocode of the deep algorithms: the pseudocode boxes marked \opt\ are to be read and understood, not memorized. The proof of the policy gradient theorem is optional. Lecture 20 ends the exam material.
+
 \include{chapters/01_introduzione}
 \include{chapters/02_multi_armed_bandits}
 \include{chapters/03_agent_env_interaction_and_MDP}
 \include{chapters/04_bellman_opt_equations_and_dynamic_programming}
 \include{chapters/05_monte_carlo_methods}
 \include{chapters/06_td_learning}
-\include{chapters/07_summary}
+\include{chapters/06s_summary_part1}
+\include{chapters/07_nsteps_bootstrapping}
+\include{chapters/08_value_function_approximation}
+\include{chapters/09_deep_rl_dqn}
+\include{chapters/10_policy_gradient}
+\include{chapters/11_actor_critic}
+\include{chapters/12_deep_actor_critic}
+\include{chapters/13_continuous_actions}
+\include{chapters/14_summary_part2}
 
-
-% bibliography.bib is empty: uncomment once it has entries
-% \nocite{*}
-% \bibliographystyle{plain}
-% \bibliography{bibliography}
+\nocite{*}
+\bibliographystyle{plain}
+\bibliography{bibliography}
 \end{document}

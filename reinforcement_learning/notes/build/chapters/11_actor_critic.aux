@@ -1,0 +1,104 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\@writefile{toc}{\contentsline {chapter}{\numberline {12}Actor-Critic Methods}{99}{chapter.12}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {12.1}From REINFORCE to actor-critic}{99}{section.12.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {12.1}{\ignorespaces The three problems of REINFORCE.}}{99}{table.caption.86}\protected@file@percent }
+\newlabel{tab:reinforce_problems}{{12.1}{99}{The three problems of REINFORCE}{table.caption.86}{}}
+\newlabel{tab:reinforce_problems@cref}{{[table][1][12]12.1}{[1][99][]99}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.2}Actor-critic}{99}{section.12.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12.1}{\ignorespaces The actor-critic architecture.}}{100}{figure.caption.87}\protected@file@percent }
+\newlabel{fig:actor_critic}{{12.1}{100}{The actor-critic architecture}{figure.caption.87}{}}
+\newlabel{fig:actor_critic@cref}{{[figure][1][12]12.1}{[1][99][]100}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {12.2.1}The one-step actor-critic}{100}{subsection.12.2.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {12.2}{\ignorespaces Monte Carlo vs TD for the actor.}}{100}{table.caption.88}\protected@file@percent }
+\newlabel{tab:mc_vs_td_ac}{{12.2}{100}{Monte Carlo vs TD for the actor}{table.caption.88}{}}
+\newlabel{tab:mc_vs_td_ac@cref}{{[table][2][12]12.2}{[1][100][]100}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12.2}{\ignorespaces Distribution of the signal that multiplies $\nabla \ln \pi $, with exact values, on the short corridor of Sutton \& Barto Example 13.1: $G_t - v(S_t)$ (left) vs $\delta _t$ (right). Both are centred on zero, but $\delta $ has about a third of the spread.}}{101}{figure.caption.89}\protected@file@percent }
+\newlabel{fig:variance_measured}{{12.2}{101}{Distribution of the signal that multiplies $\nabla \ln \pi $, with exact values, on the short corridor of Sutton \& Barto Example 13.1: $G_t - v(S_t)$ (left) vs $\delta _t$ (right). Both are centred on zero, but $\delta $ has about a third of the spread}{figure.caption.89}{}}
+\newlabel{fig:variance_measured@cref}{{[figure][2][12]12.2}{[1][100][]101}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Where is $\gamma ^t$?}{101}{section*.90}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {12.2.2}Who should learn faster?}{101}{subsection.12.2.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12.3}{\ignorespaces One-step actor-critic on the short corridor: average reward in the first 200 episodes as a function of the actor step size, for different critic step sizes (darker = faster critic).}}{102}{figure.caption.91}\protected@file@percent }
+\newlabel{fig:step_sizes}{{12.3}{102}{One-step actor-critic on the short corridor: average reward in the first 200 episodes as a function of the actor step size, for different critic step sizes (darker = faster critic)}{figure.caption.91}{}}
+\newlabel{fig:step_sizes@cref}{{[figure][3][12]12.3}{[1][102][]102}{}{}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12.4}{\ignorespaces REINFORCE, REINFORCE with baseline and one-step actor-critic on the short corridor and on a longer one, each with its best step sizes. With long episodes REINFORCE must wait for the end of every episode, while actor-critic learns during the episode.}}{102}{figure.caption.92}\protected@file@percent }
+\newlabel{fig:fair_comparison}{{12.4}{102}{REINFORCE, REINFORCE with baseline and one-step actor-critic on the short corridor and on a longer one, each with its best step sizes. With long episodes REINFORCE must wait for the end of every episode, while actor-critic learns during the episode}{figure.caption.92}{}}
+\newlabel{fig:fair_comparison@cref}{{[figure][4][12]12.4}{[1][102][]102}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.3}QAC and the advantage function}{102}{section.12.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12.5}{\ignorespaces The advantage: $v(s) = \DOTSB \sum@ \slimits@ _a\pi (a\mid s)\,q(s,a)$ is the average of the action values, and the advantage of each action is its distance from it.}}{103}{figure.caption.93}\protected@file@percent }
+\newlabel{fig:advantage_bars}{{12.5}{103}{The advantage: $v(s) = \sum _a\pi (a\mid s)\,q(s,a)$ is the average of the action values, and the advantage of each action is its distance from it}{figure.caption.93}{}}
+\newlabel{fig:advantage_bars@cref}{{[figure][5][12]12.5}{[1][103][]103}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {12.3.1}The TD error estimates the advantage}{104}{subsection.12.3.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12.6}{\ignorespaces Two roads to the same algorithm: from REINFORCE with baseline by bootstrapping (left), from QAC by adding the baseline and estimating the advantage with $\delta $ (right).}}{104}{figure.caption.94}\protected@file@percent }
+\newlabel{fig:two_roads}{{12.6}{104}{Two roads to the same algorithm: from REINFORCE with baseline by bootstrapping (left), from QAC by adding the baseline and estimating the advantage with $\delta $ (right)}{figure.caption.94}{}}
+\newlabel{fig:two_roads@cref}{{[figure][6][12]12.6}{[1][104][]104}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.4}Time-scales and eligibility traces}{104}{section.12.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12.7}{\ignorespaces How far ahead the target looks.}}{105}{figure.caption.95}\protected@file@percent }
+\newlabel{fig:critic_timescale}{{12.7}{105}{How far ahead the target looks}{figure.caption.95}{}}
+\newlabel{fig:critic_timescale@cref}{{[figure][7][12]12.7}{[1][105][]105}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {12.3}{\ignorespaces Actor and critic: a guideline.}}{106}{table.caption.96}\protected@file@percent }
+\newlabel{tab:ac_guideline}{{12.3}{106}{Actor and critic: a guideline}{table.caption.96}{}}
+\newlabel{tab:ac_guideline@cref}{{[table][3][12]12.3}{[1][105][]106}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {12.5}The big picture}{106}{section.12.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {12.4}{\ignorespaces Policy gradient algorithms: the first two are Monte Carlo methods, the others are actor-critic methods, where the critic bootstraps.}}{106}{table.caption.97}\protected@file@percent }
+\newlabel{tab:five_algorithms}{{12.4}{106}{Policy gradient algorithms: the first two are Monte Carlo methods, the others are actor-critic methods, where the critic bootstraps}{table.caption.97}{}}
+\newlabel{tab:five_algorithms@cref}{{[table][4][12]12.4}{[1][105][]106}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {12.5}{\ignorespaces Value-based methods derive the policy from $q$, policy-based methods learn $\pi $, actor-critic methods learn both and the critic bootstraps.}}{106}{table.caption.98}\protected@file@percent }
+\newlabel{tab:big_picture}{{12.5}{106}{Value-based methods derive the policy from $q$, policy-based methods learn $\pi $, actor-critic methods learn both and the critic bootstraps}{table.caption.98}{}}
+\newlabel{tab:big_picture@cref}{{[table][5][12]12.5}{[1][106][]106}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Modern methods \optbegin  }{106}{section*.99}\protected@file@percent }
+\@setckpt{chapters/11_actor_critic}{
+\setcounter{page}{107}
+\setcounter{equation}{0}
+\setcounter{enumi}{2}
+\setcounter{enumii}{0}
+\setcounter{enumiii}{0}
+\setcounter{enumiv}{0}
+\setcounter{footnote}{0}
+\setcounter{mpfootnote}{0}
+\setcounter{part}{0}
+\setcounter{chapter}{12}
+\setcounter{section}{5}
+\setcounter{subsection}{0}
+\setcounter{subsubsection}{0}
+\setcounter{paragraph}{0}
+\setcounter{subparagraph}{0}
+\setcounter{figure}{7}
+\setcounter{table}{5}
+\setcounter{parentequation}{0}
+\setcounter{section@level}{4}
+\setcounter{Item}{20}
+\setcounter{Hfootnote}{0}
+\setcounter{bookmark@seq@number}{131}
+\setcounter{float@type}{32}
+\setcounter{algorithm}{0}
+\setcounter{ALG@line}{0}
+\setcounter{ALG@rem}{0}
+\setcounter{ALG@nested}{0}
+\setcounter{ALG@Lnr}{2}
+\setcounter{ALG@blocknr}{10}
+\setcounter{ALG@storecount}{0}
+\setcounter{ALG@tmpcounter}{0}
+\setcounter{caption@flags}{2}
+\setcounter{continuedfloat}{0}
+\setcounter{tcbbreakpart}{1}
+\setcounter{tcblayer}{0}
+\setcounter{tcolorbox@number}{64}
+\setcounter{tcbrastercolumn}{1}
+\setcounter{tcbrasterrow}{1}
+\setcounter{tcbrasternum}{1}
+\setcounter{tcbraster}{0}
+\setcounter{lstnumber}{1}
+\setcounter{tcblisting}{0}
+\setcounter{subfigure}{0}
+\setcounter{subtable}{0}
+\setcounter{LT@tables}{1}
+\setcounter{LT@chunks}{4}
+\setcounter{tcb@cnt@esempio}{0}
+\setcounter{tcb@cnt@algobox}{4}
+\setcounter{tcb@cnt@defbox}{2}
+\setcounter{theorem}{0}
+\setcounter{lstlisting}{0}
+}

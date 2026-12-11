@@ -1,51 +1,202 @@
 \babel@toc {english}{}\relax 
-\contentsline {chapter}{\numberline {1}Introduction}{5}{chapter.1}%
-\contentsline {section}{\numberline {1.1}Machine Learning}{5}{section.1.1}%
-\contentsline {section}{\numberline {1.2}Limits of Supervised Learning}{5}{section.1.2}%
-\contentsline {section}{\numberline {1.3}RL Formalism}{5}{section.1.3}%
-\contentsline {section}{\numberline {1.4}RL Problem}{6}{section.1.4}%
-\contentsline {chapter}{\numberline {2}RL Elements and Multi-Armed Bandits}{7}{chapter.2}%
-\contentsline {section}{\numberline {2.1}The RL Elements}{7}{section.2.1}%
-\contentsline {subsection}{\numberline {2.1.1}Reward}{7}{subsection.2.1.1}%
-\contentsline {subsection}{\numberline {2.1.2}The Agent and the Environment}{7}{subsection.2.1.2}%
-\contentsline {subsection}{\numberline {2.1.3}Observation and History}{8}{subsection.2.1.3}%
-\contentsline {subsection}{\numberline {2.1.4}Components of an Agent}{8}{subsection.2.1.4}%
-\contentsline {section}{\numberline {2.2}Multi-armed Bandits}{8}{section.2.2}%
-\contentsline {subsection}{\numberline {2.2.1}Action Values}{9}{subsection.2.2.1}%
-\contentsline {subsection}{\numberline {2.2.2}Incremental Implementation of Action Value Estimate}{9}{subsection.2.2.2}%
-\contentsline {subsection}{\numberline {2.2.3}Greedy Policy}{10}{subsection.2.2.3}%
-\contentsline {subsection}{\numberline {2.2.4}Exploration vs Exploitation}{10}{subsection.2.2.4}%
-\contentsline {subsubsection}{\numberline {2.2.4.1}$\boldsymbol {\varepsilon }$-Greedy Policy}{10}{subsubsection.2.2.4.1}%
-\contentsline {subsubsection}{\numberline {2.2.4.2}Greedy with Optimistic Initialization}{12}{subsubsection.2.2.4.2}%
-\contentsline {subsubsection}{\numberline {2.2.4.3}Upper-Confidence-Bound (UCB)}{12}{subsubsection.2.2.4.3}%
-\contentsline {subsubsection}{\numberline {2.2.4.4}Gradient Bandit Algorithms (GBA)}{13}{subsubsection.2.2.4.4}%
-\contentsline {subsection}{\numberline {2.2.5}Summary: comparing exploration strategies}{14}{subsection.2.2.5}%
-\contentsline {section}{\numberline {2.3}What Really Matters: Rewards, Not Estimates}{15}{section.2.3}%
-\contentsline {chapter}{\numberline {3}MDPs and Bellman Equations}{17}{chapter.3}%
-\contentsline {section}{\numberline {3.1}The story so far ...}{17}{section.3.1}%
-\contentsline {section}{\numberline {3.2}Markov Processes}{17}{section.3.2}%
-\contentsline {section}{\numberline {3.3}Markov Reward Processes}{18}{section.3.3}%
-\contentsline {subsection}{\numberline {3.3.1}Bellman Equation}{19}{subsection.3.3.1}%
-\contentsline {subsection}{\numberline {3.3.2}Markov Decision Processes}{19}{subsection.3.3.2}%
-\contentsline {subsection}{\numberline {3.3.3}Bellaman Expectation Equation}{21}{subsection.3.3.3}%
-\contentsline {chapter}{\numberline {4}Bellman Optimality Equations and DP}{23}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Optimal Policy}{23}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Bellman Optimality Equation}{23}{section.4.2}%
-\contentsline {section}{\numberline {4.3}Dynamic Programming for MDPs}{24}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Prediction: Policy Evaluation}{25}{subsection.4.3.1}%
-\contentsline {subsection}{\numberline {4.3.2}Control: Policy Improvement}{26}{subsection.4.3.2}%
-\contentsline {subsection}{\numberline {4.3.3}Control: Value Iteration}{28}{subsection.4.3.3}%
-\contentsline {subsection}{\numberline {4.3.4}Synchronous vs.\ In-place Updates}{29}{subsection.4.3.4}%
-\contentsline {subsection}{\numberline {4.3.5}Recap: in-place vs.\ synchronous}{29}{subsection.4.3.5}%
-\contentsline {chapter}{\numberline {5}Monte Carlo Methods}{31}{chapter.5}%
-\contentsline {section}{\numberline {5.1}Prediction: First-visit MC prediction}{31}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Control: Model-free Generalized Policy Iteration (GPI)}{32}{section.5.2}%
-\contentsline {subsection}{\numberline {5.2.1}Control: Exploring Starts (ES)}{33}{subsection.5.2.1}%
-\contentsline {subsection}{\numberline {5.2.2}Control: $\epsilon $-greedy and $\epsilon $-soft policies}{34}{subsection.5.2.2}%
-\contentsline {subsection}{\numberline {5.2.3}Prediction/Control: On-policy vs Off-policy learning}{35}{subsection.5.2.3}%
-\contentsline {chapter}{\numberline {6}Temporal Difference Learning}{39}{chapter.6}%
-\contentsline {section}{\numberline {6.1}Limits of Monte Carlo approaches}{39}{section.6.1}%
-\contentsline {section}{\numberline {6.2}Monte Carlo vs TD-Learning}{39}{section.6.2}%
-\contentsline {section}{\numberline {6.3}Bias/Variance Trade-off}{40}{section.6.3}%
-\contentsline {section}{\numberline {6.4}TD-Learning Control}{41}{section.6.4}%
-\contentsline {subsection}{\numberline {6.4.1}Control: SARSA-On-policy TD learning}{41}{subsection.6.4.1}%
+\contentsline {chapter}{How to read these notes}{7}{chapter*.2}%
+\contentsline {chapter}{\numberline {1}Introduction}{9}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Machine Learning}{9}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Limits of Supervised Learning}{9}{section.1.2}%
+\contentsline {section}{\numberline {1.3}RL Formalism}{9}{section.1.3}%
+\contentsline {section}{\numberline {1.4}RL Problem}{10}{section.1.4}%
+\contentsline {chapter}{\numberline {2}RL Elements and Multi-Armed Bandits}{11}{chapter.2}%
+\contentsline {section}{\numberline {2.1}The RL Elements}{11}{section.2.1}%
+\contentsline {subsection}{\numberline {2.1.1}Reward}{11}{subsection.2.1.1}%
+\contentsline {subsection}{\numberline {2.1.2}The Agent and the Environment}{11}{subsection.2.1.2}%
+\contentsline {subsection}{\numberline {2.1.3}Observation and History}{11}{subsection.2.1.3}%
+\contentsline {subsection}{\numberline {2.1.4}Components of an Agent}{12}{subsection.2.1.4}%
+\contentsline {section}{\numberline {2.2}Multi-armed Bandits}{12}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Action Values}{12}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Incremental Implementation of Action Value Estimate}{13}{subsection.2.2.2}%
+\contentsline {subsection}{\numberline {2.2.3}Greedy Policy}{13}{subsection.2.2.3}%
+\contentsline {subsection}{\numberline {2.2.4}Exploration vs Exploitation}{14}{subsection.2.2.4}%
+\contentsline {subsubsection}{\numberline {2.2.4.1}$\boldsymbol {\varepsilon }$-Greedy Policy}{14}{subsubsection.2.2.4.1}%
+\contentsline {subsubsection}{\numberline {2.2.4.2}Greedy with Optimistic Initialization}{16}{subsubsection.2.2.4.2}%
+\contentsline {subsubsection}{\numberline {2.2.4.3}Upper-Confidence-Bound (UCB)}{16}{subsubsection.2.2.4.3}%
+\contentsline {subsubsection}{\numberline {2.2.4.4}Gradient Bandit Algorithms (GBA)}{17}{subsubsection.2.2.4.4}%
+\contentsline {subsection}{\numberline {2.2.5}Summary: comparing exploration strategies}{18}{subsection.2.2.5}%
+\contentsline {section}{\numberline {2.3}What Really Matters: Rewards, Not Estimates}{18}{section.2.3}%
+\contentsline {chapter}{\numberline {3}MDPs and Bellman Equations}{19}{chapter.3}%
+\contentsline {section}{\numberline {3.1}The story so far ...}{19}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Markov Processes}{19}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Markov Reward Processes}{20}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Bellman Equation}{21}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Markov Decision Processes}{21}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Bellman Expectation Equation}{23}{subsection.3.3.3}%
+\contentsline {chapter}{\numberline {4}Bellman Optimality Equations and DP}{25}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Optimal Value Functions and Optimal Policy}{25}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Bellman Optimality Equation}{26}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Dynamic Programming for MDPs}{26}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Prediction: Policy Evaluation}{27}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Control: Policy Improvement}{28}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}Control: Value Iteration}{30}{subsection.4.3.3}%
+\contentsline {subsection}{\numberline {4.3.4}Generalized Policy Iteration (GPI)}{31}{subsection.4.3.4}%
+\contentsline {subsection}{\numberline {4.3.5}Asynchronous DP}{31}{subsection.4.3.5}%
+\contentsline {chapter}{\numberline {5}Monte Carlo Methods}{33}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Prediction: First-visit MC prediction}{33}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Control: Model-free Generalized Policy Iteration (GPI)}{34}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}Control: Exploring Starts (ES)}{35}{subsection.5.2.1}%
+\contentsline {subsection}{\numberline {5.2.2}Control: $\epsilon $-greedy and $\epsilon $-soft policies}{36}{subsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.2.3}Prediction/Control: On-policy vs Off-policy learning}{37}{subsection.5.2.3}%
+\contentsline {chapter}{\numberline {6}Temporal Difference Learning}{41}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Limits of Monte Carlo approaches}{41}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Monte Carlo vs TD-Learning}{41}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Bias/Variance Trade-off}{43}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Batch MC and TD}{43}{section.6.4}%
+\contentsline {section}{\numberline {6.5}Unified View of Reinforcement Learning}{43}{section.6.5}%
+\contentsline {section}{\numberline {6.6}TD-Learning Control}{44}{section.6.6}%
+\contentsline {subsection}{\numberline {6.6.1}Control: SARSA, On-policy TD Learning}{44}{subsection.6.6.1}%
+\contentsline {subsection}{\numberline {6.6.2}Control: Q-learning, Off-policy TD Learning}{45}{subsection.6.6.2}%
+\contentsline {subsubsection}{\numberline {6.6.2.1}Why is Q-learning off-policy?}{46}{subsubsection.6.6.2.1}%
+\contentsline {subsubsection}{\numberline {6.6.2.2}SARSA vs.\ Q-learning in practice}{46}{subsubsection.6.6.2.2}%
+\contentsline {subsection}{\numberline {6.6.3}Control: Expected SARSA}{47}{subsection.6.6.3}%
+\contentsline {subsection}{\numberline {6.6.4}TD Control and Bellman Equations}{48}{subsection.6.6.4}%
+\contentsline {chapter}{\numberline {7}Summary of Part I: Tabular Methods}{49}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Which Method to Use?}{49}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Unified View: Bootstrapping and Sampling}{50}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Exploration Strategies (Bandits)}{50}{section.7.3}%
+\contentsline {section}{\numberline {7.4}Overview of the Algorithms}{50}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Update Rules}{51}{section.7.5}%
+\contentsline {section}{\numberline {7.6}Monte Carlo vs.\ TD Learning}{51}{section.7.6}%
+\contentsline {section}{\numberline {7.7}TD Control: SARSA, Q-learning and Expected SARSA}{52}{section.7.7}%
+\contentsline {section}{\numberline {7.8}Pseudocode of All the Algorithms}{52}{section.7.8}%
+\contentsline {chapter}{\numberline {8}n-step Bootstrapping and TD($\lambda $)}{59}{chapter.8}%
+\contentsline {section}{\numberline {8.1}n-step Bootstrapping}{59}{section.8.1}%
+\contentsline {subsection}{\numberline {8.1.1}The choice of n}{60}{subsection.8.1.1}%
+\contentsline {subsection}{\numberline {8.1.2}Control: n-step SARSA}{60}{subsection.8.1.2}%
+\contentsline {section}{\numberline {8.2}TD($\lambda $)}{61}{section.8.2}%
+\contentsline {subsection}{\numberline {8.2.1}Forward-view TD($\lambda $)}{62}{subsection.8.2.1}%
+\contentsline {subsection}{\numberline {8.2.2}Eligibility traces and the backward view of TD($\lambda $)}{63}{subsection.8.2.2}%
+\contentsline {subsection}{\numberline {8.2.3}Forward vs. Backward View of TD($\lambda $)}{64}{subsection.8.2.3}%
+\contentsline {subsection}{\numberline {8.2.4}Online and Offline Updates \optbegin }{64}{subsection.8.2.4}%
+\contentsline {paragraph}{Online updates}{64}{section*.26}%
+\contentsline {paragraph}{Offline updates}{64}{section*.27}%
+\contentsline {subsection}{\numberline {8.2.5}Other Eligibility Traces}{65}{subsection.8.2.5}%
+\contentsline {section}{\numberline {8.3}Control}{65}{section.8.3}%
+\contentsline {subsection}{\numberline {8.3.1}Forward view SARSA($\lambda $)}{65}{subsection.8.3.1}%
+\contentsline {subsection}{\numberline {8.3.2}Backward view SARSA($\lambda $)}{66}{subsection.8.3.2}%
+\contentsline {chapter}{\numberline {9}Value Function Approximation}{67}{chapter.9}%
+\contentsline {section}{\numberline {9.1}From tables to function approximation}{67}{section.9.1}%
+\contentsline {section}{\numberline {9.2}The prediction objective}{68}{section.9.2}%
+\contentsline {section}{\numberline {9.3}Stochastic Gradient Descent}{69}{section.9.3}%
+\contentsline {subsection}{\numberline {9.3.1}The linear case}{69}{subsection.9.3.1}%
+\contentsline {subsection}{\numberline {9.3.2}Targets instead of the true value}{69}{subsection.9.3.2}%
+\contentsline {section}{\numberline {9.4}Prediction with VFA}{69}{section.9.4}%
+\contentsline {subsection}{\numberline {9.4.1}Monte Carlo}{69}{subsection.9.4.1}%
+\contentsline {subsection}{\numberline {9.4.2}TD(0) and semi-gradient methods}{70}{subsection.9.4.2}%
+\contentsline {subsection}{\numberline {9.4.3}n-step semi-gradient TD}{71}{subsection.9.4.3}%
+\contentsline {subsection}{\numberline {9.4.4}TD($\lambda $)}{71}{subsection.9.4.4}%
+\contentsline {paragraph}{Traces on the states or on the weights?}{72}{section*.33}%
+\contentsline {subsection}{\numberline {9.4.5}Convergence of prediction algorithms}{72}{subsection.9.4.5}%
+\contentsline {section}{\numberline {9.5}Feature construction}{73}{section.9.5}%
+\contentsline {subsection}{\numberline {9.5.1}State aggregation}{73}{subsection.9.5.1}%
+\contentsline {subsection}{\numberline {9.5.2}Coarse coding}{74}{subsection.9.5.2}%
+\contentsline {subsection}{\numberline {9.5.3}Tile coding}{74}{subsection.9.5.3}%
+\contentsline {section}{\numberline {9.6}Control with VFA}{75}{section.9.6}%
+\contentsline {paragraph}{Q-learning with VFA.}{77}{section*.42}%
+\contentsline {paragraph}{The deadly triad \optbegin }{77}{section*.44}%
+\contentsline {section}{\numberline {9.7}Batch methods}{78}{section.9.7}%
+\contentsline {subsection}{\numberline {9.7.1}Least-squares prediction}{78}{subsection.9.7.1}%
+\contentsline {subsection}{\numberline {9.7.2}LSMC, LSTD and LSTD($\lambda $)}{78}{subsection.9.7.2}%
+\contentsline {subsection}{\numberline {9.7.3}Least-Squares Policy Iteration (LSPI)}{79}{subsection.9.7.3}%
+\contentsline {subsection}{\numberline {9.7.4}SGD with experience replay}{80}{subsection.9.7.4}%
+\contentsline {chapter}{\numberline {10}Introduction to Deep RL: DQN}{81}{chapter.10}%
+\contentsline {section}{\numberline {10.1}Deep learning basics}{81}{section.10.1}%
+\contentsline {subsection}{\numberline {10.1.1}The neuron}{81}{subsection.10.1.1}%
+\contentsline {subsection}{\numberline {10.1.2}From neuron to network}{82}{subsection.10.1.2}%
+\contentsline {subsection}{\numberline {10.1.3}Training}{82}{subsection.10.1.3}%
+\contentsline {section}{\numberline {10.2}Experience replay}{83}{section.10.2}%
+\contentsline {section}{\numberline {10.3}Convolutional networks}{84}{section.10.3}%
+\contentsline {section}{\numberline {10.4}Deep RL}{85}{section.10.4}%
+\contentsline {section}{\numberline {10.5}Deep Q-Network (DQN)}{85}{section.10.5}%
+\contentsline {subsection}{\numberline {10.5.1}DQN in Atari}{86}{subsection.10.5.1}%
+\contentsline {subsection}{\numberline {10.5.2}Improving DQN \optbegin }{87}{subsection.10.5.2}%
+\contentsline {paragraph}{Double DQN.}{87}{section*.62}%
+\contentsline {paragraph}{Rainbow}{88}{section*.63}%
+\contentsline {section}{\numberline {10.6}Nothing new, just bigger}{88}{section.10.6}%
+\contentsline {chapter}{\numberline {11}Policy Gradient Methods}{89}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Policy-based reinforcement learning}{89}{section.11.1}%
+\contentsline {paragraph}{Pros:}{89}{section*.68}%
+\contentsline {paragraph}{Cons:}{90}{section*.69}%
+\contentsline {subsection}{\numberline {11.1.1}Why a stochastic policy?}{90}{subsection.11.1.1}%
+\contentsline {section}{\numberline {11.2}Policy parameterization}{90}{section.11.2}%
+\contentsline {section}{\numberline {11.3}Objective functions}{91}{section.11.3}%
+\contentsline {paragraph}{Start value (episodic tasks).}{92}{section*.72}%
+\contentsline {paragraph}{Average value (continuing tasks).}{92}{section*.73}%
+\contentsline {paragraph}{Average reward per time-step.}{92}{section*.74}%
+\contentsline {paragraph}{The state distribution $\mu $.}{92}{section*.75}%
+\contentsline {paragraph}{The same approach for every $J$.}{92}{section*.76}%
+\contentsline {paragraph}{Why is $\nabla J(\boldsymbol {\theta })$ hard?}{92}{section*.77}%
+\contentsline {section}{\numberline {11.4}The policy gradient theorem}{93}{section.11.4}%
+\contentsline {paragraph}{What the theorem says.}{93}{section*.78}%
+\contentsline {paragraph}{Estimating the gradient.}{93}{section*.79}%
+\contentsline {section}{\numberline {11.5}REINFORCE: Monte Carlo policy gradient}{94}{section.11.5}%
+\contentsline {paragraph}{Why $\gamma ^t$?}{95}{section*.81}%
+\contentsline {paragraph}{Whitening \optbegin }{96}{section*.84}%
+\contentsline {section}{\numberline {11.6}REINFORCE with baseline}{96}{section.11.6}%
+\contentsline {chapter}{\numberline {12}Actor-Critic Methods}{99}{chapter.12}%
+\contentsline {section}{\numberline {12.1}From REINFORCE to actor-critic}{99}{section.12.1}%
+\contentsline {section}{\numberline {12.2}Actor-critic}{99}{section.12.2}%
+\contentsline {subsection}{\numberline {12.2.1}The one-step actor-critic}{100}{subsection.12.2.1}%
+\contentsline {paragraph}{Where is $\gamma ^t$?}{101}{section*.90}%
+\contentsline {subsection}{\numberline {12.2.2}Who should learn faster?}{101}{subsection.12.2.2}%
+\contentsline {section}{\numberline {12.3}QAC and the advantage function}{102}{section.12.3}%
+\contentsline {subsection}{\numberline {12.3.1}The TD error estimates the advantage}{104}{subsection.12.3.1}%
+\contentsline {section}{\numberline {12.4}Time-scales and eligibility traces}{104}{section.12.4}%
+\contentsline {section}{\numberline {12.5}The big picture}{106}{section.12.5}%
+\contentsline {paragraph}{Modern methods \optbegin }{106}{section*.99}%
+\contentsline {chapter}{\numberline {13}Deep Actor-Critic: A2C and PPO}{107}{chapter.13}%
+\contentsline {section}{\numberline {13.1}Actor-critic with neural networks}{107}{section.13.1}%
+\contentsline {subsection}{\numberline {13.1.1}The same updates, as losses}{107}{subsection.13.1.1}%
+\contentsline {section}{\numberline {13.2}Three deep learning problems}{108}{section.13.2}%
+\contentsline {section}{\numberline {13.3}A2C: advantage actor-critic}{109}{section.13.3}%
+\contentsline {paragraph}{1. Many actors in parallel.}{109}{section*.103}%
+\contentsline {paragraph}{2. Stay on-policy.}{109}{section*.105}%
+\contentsline {paragraph}{3. Normalize the advantages.}{109}{section*.106}%
+\contentsline {paragraph}{3. $n$-step or $\lambda $-returns.}{109}{section*.107}%
+\contentsline {section}{\numberline {13.4}Reusing data}{110}{section.13.4}%
+\contentsline {subsection}{\numberline {13.4.1}The surrogate objective}{111}{subsection.13.4.1}%
+\contentsline {section}{\numberline {13.5}Trust regions: TRPO}{111}{section.13.5}%
+\contentsline {paragraph}{TRPO relaxed.}{112}{section*.109}%
+\contentsline {section}{\numberline {13.6}PPO: proximal policy optimization}{112}{section.13.6}%
+\contentsline {paragraph}{Why the min?}{113}{section*.111}%
+\contentsline {paragraph}{Average vs sample.}{113}{section*.112}%
+\contentsline {section}{\numberline {13.7}Summary}{114}{section.13.7}%
+\contentsline {chapter}{\numberline {14}Deep RL: Continuous Actions}{117}{chapter.14}%
+\contentsline {section}{\numberline {14.1}Why not value-based methods?}{117}{section.14.1}%
+\contentsline {section}{\numberline {14.2}The Gaussian actor}{117}{section.14.2}%
+\contentsline {subsection}{\numberline {14.2.1}The score of the Gaussian}{118}{subsection.14.2.1}%
+\contentsline {subsection}{\numberline {14.2.2}Continuing tasks \optbegin }{119}{subsection.14.2.2}%
+\contentsline {section}{\numberline {14.3}Gaussian actor with neural networks}{120}{section.14.3}%
+\contentsline {subsection}{\numberline {14.3.1}Design choices}{121}{subsection.14.3.1}%
+\contentsline {subsection}{\numberline {14.3.2}Several actions}{121}{subsection.14.3.2}%
+\contentsline {section}{\numberline {14.4}Continuous PPO}{122}{section.14.4}%
+\contentsline {section}{\numberline {14.5}A deterministic actor: DDPG and TD3}{123}{section.14.5}%
+\contentsline {subsection}{\numberline {14.5.1}The deterministic policy gradient}{124}{subsection.14.5.1}%
+\contentsline {paragraph}{Why off-policy?}{125}{section*.124}%
+\contentsline {paragraph}{Exploration.}{125}{section*.126}%
+\contentsline {paragraph}{TD3 \optbegin }{126}{section*.127}%
+\contentsline {subsection}{\numberline {14.5.2}Stochastic vs deterministic actors}{126}{subsection.14.5.2}%
+\contentsline {section}{\numberline {14.6}Soft actor-critic}{126}{section.14.6}%
+\contentsline {paragraph}{The reparameterization trick.}{127}{section*.130}%
+\contentsline {section}{\numberline {14.7}Deep RL: which algorithm?}{127}{section.14.7}%
+\contentsline {chapter}{\numberline {15}Summary of Part II: Approximate Methods and Deep RL}{129}{chapter.15}%
+\contentsline {section}{\numberline {15.1}Which Method to Use?}{129}{section.15.1}%
+\contentsline {section}{\numberline {15.2}From TD(0) to Monte Carlo: $n$-step and $\lambda $}{130}{section.15.2}%
+\contentsline {section}{\numberline {15.3}Value Function Approximation}{131}{section.15.3}%
+\contentsline {subsection}{\numberline {15.3.1}Targets and convergence}{131}{subsection.15.3.1}%
+\contentsline {subsection}{\numberline {15.3.2}Features and batch methods}{132}{subsection.15.3.2}%
+\contentsline {section}{\numberline {15.4}Deep Q-Network}{133}{section.15.4}%
+\contentsline {section}{\numberline {15.5}Policy Gradient}{134}{section.15.5}%
+\contentsline {section}{\numberline {15.6}Actor-Critic}{135}{section.15.6}%
+\contentsline {section}{\numberline {15.7}Deep Actor-Critic}{136}{section.15.7}%
+\contentsline {section}{\numberline {15.8}Continuous Actions}{136}{section.15.8}%
+\contentsline {section}{\numberline {15.9}Overview of the Algorithms}{137}{section.15.9}%
+\contentsline {section}{\numberline {15.10}Update Rules}{137}{section.15.10}%
+\contentsline {section}{\numberline {15.11}Pseudocode of All the Algorithms}{138}{section.15.11}%

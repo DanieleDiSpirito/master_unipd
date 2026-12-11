@@ -1,0 +1,479 @@
+% !TEX root = ../main.tex
+\chapter{n-step Bootstrapping and TD($\lambda$)}
+There are two main approaches to estimate the value function: Monte Carlo methods and Temporal Difference methods. The first one is based on the actual return $G_t$ while the second one is based on the TD target $R_{t+1}+\gamma V(S_{t+1})$.
+The n-step bootstrapping methods are a compromise between these two approaches and consist in making use of the actual return for the first n steps and then using the TD target to estimate the return from step n+1 onwards.
+
+\section{n-step Bootstrapping}
+The return $G_t$ is defined as:
+$$
+G_t = R_{t+1} + \gamma R_{t+2} + \gamma^2 R_{t+3} + \cdots
+$$
+from this we can easily get the best estimate of $G_t$ available at time $t+n$:
+$$
+G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \cdots + \gamma^{n-1} R_{t+n} + \gamma^n V_{t+n-1}(S_{t+n})
+$$
+This quantity can be used as a target to update the value function at time $t$:
+$$
+V_{t+n}(S_t) = V_{t+n-1}(S_t) + \alpha \bigl[G_{t:t+n} - V_{t+n-1}(S_t)\bigr]
+$$
+The quantity $G_{t:t+n}$ is called the n-step return. If the episode ends before $t+n$ ($t+n\geq T$) the missing terms are zero and $G_{t:t+n} = G_t$, the full return. With $n=1$ we get TD(0), with $n\geq T-t$ Monte Carlo. No update can be made during the first $n-1$ steps of each episode, and the missing updates are made after the end of the episode.
+
+
+\begin{algobox}{$n$-step TD for estimating $V \approx v_\pi$}
+\raggedright
+Input: a policy $\pi$\\
+Algorithm parameters: step size $\alpha \in (0,1]$, a positive integer $n$\\
+Initialize $V(s)$ arbitrarily, for all $s \in \mathcal{S}$\\
+All store and access operations (for $S_t$ and $R_t$) can take their index mod $n+1$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize and store $S_0 \neq \text{terminal}$\\
+\hspace*{1.5em}$T \leftarrow \infty$\\
+\hspace*{1.5em}Loop for $t = 0,1,2,\dots$:\\
+\hspace*{3em}If $t < T$, then:\\
+\hspace*{4.5em}Take an action according to $\pi(\cdot \mid S_t)$\\
+\hspace*{4.5em}Observe and store the next reward as $R_{t+1}$ and the next state as $S_{t+1}$\\
+\hspace*{4.5em}If $S_{t+1}$ is terminal, then $T \leftarrow t+1$\\
+\hspace*{3em}$\tau \leftarrow t-n+1$ \quad ($\tau$ is the time whose state's estimate is being updated)\\
+\hspace*{3em}If $\tau \geq 0$:\\
+\hspace*{4.5em}$G \leftarrow \displaystyle\sum_{i=\tau+1}^{\min(\tau+n,T)} \gamma^{i-\tau-1}R_i$\\
+\hspace*{4.5em}If $\tau+n<T$, then: $G \leftarrow G+\gamma^n V(S_{\tau+n})$\\
+\hspace*{4.5em}$V(S_\tau) \leftarrow V(S_\tau)+\alpha\bigl[G-V(S_\tau)\bigr]$\\
+\hspace*{1.5em}Until $\tau=T-1$
+\end{algobox}
+
+\subsection{The choice of n}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/chapter7/n_step_td_rms_plot.png}
+    \caption{Average RMS estimation error of $n$-step TD
+    over 19 states and the first 10 episodes, for different
+    values of $n$ and learning rate $\alpha$.}
+    \label{fig:n_step_td_rms}
+\end{figure}
+
+The best n is in the middle of the range, as shown in Figure \ref{fig:n_step_td_rms}: an intermediate $n$ beats both TD(0) and MC. The best $\alpha$ gets smaller as $n$ increases: a larger $n$ uses more real rewards and less bootstrapping, so the target has less bias but more variance. With a noisy target a smaller $\alpha$ averages out the noise over many episodes instead of chasing every return.
+
+\subsection{Control: n-step SARSA}
+In the case of control, we will define the n-step return as:
+$$
+G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \cdots + \gamma^{n-1} R_{t+n} + \gamma^n Q_{t+n-1}(S_{t+n},A_{t+n})
+$$
+and the update rule as:
+$$
+Q_{t+n}(S_t,A_t) = Q_{t+n-1}(S_t,A_t) + \alpha \bigl[G_{t:t+n} - Q_{t+n-1}(S_t,A_t)\bigr]
+$$ 
+
+
+\begin{algobox}{$n$-step Sarsa for estimating $Q \approx q_*$ or $q_\pi$}
+\raggedright
+Initialize $Q(s,a)$ arbitrarily, for all $s \in \mathcal{S},\, a \in \mathcal{A}(s)$\\
+Initialize $\pi$ to be $\varepsilon$-greedy with respect to $Q$, or to a fixed given policy\\
+Algorithm parameters: step size $\alpha \in (0,1]$, small $\varepsilon > 0$, a positive integer $n$\\
+All store and access operations (for $S_t$, $A_t$, and $R_t$) can take their index mod $n+1$
+
+\medskip
+Loop for each episode:\\
+\hspace*{1.5em}Initialize and store $S_0 \neq \text{terminal}$\\
+\hspace*{1.5em}Select and store an action $A_0 \sim \pi(\cdot \mid S_0)$\\
+\hspace*{1.5em}$T \leftarrow \infty$\\
+\hspace*{1.5em}Loop for $t = 0,1,2,\dots$:\\
+\hspace*{3em}If $t < T$, then:\\
+\hspace*{4.5em}Take action $A_t$\\
+\hspace*{4.5em}Observe and store the next reward as $R_{t+1}$ and the next state as $S_{t+1}$\\
+\hspace*{4.5em}If $S_{t+1}$ is terminal, then:\\
+\hspace*{6em}$T \leftarrow t+1$\\
+\hspace*{4.5em}else:\\
+\hspace*{6em}Select and store an action $A_{t+1} \sim \pi(\cdot \mid S_{t+1})$\\
+\hspace*{3em}$\tau \leftarrow t-n+1$ \quad ($\tau$ is the time whose estimate is being updated)\\
+\hspace*{3em}If $\tau \geq 0$:\\
+\hspace*{4.5em}$G \leftarrow \displaystyle\sum_{i=\tau+1}^{\min(\tau+n,T)} \gamma^{i-\tau-1}R_i$\\
+\hspace*{4.5em}If $\tau+n<T$, then $G \leftarrow G+\gamma^n Q(S_{\tau+n},A_{\tau+n})$\\
+\hspace*{4.5em}$Q(S_\tau,A_\tau) \leftarrow Q(S_\tau,A_\tau)+\alpha\bigl[G-Q(S_\tau,A_\tau)\bigr]$\\
+\hspace*{4.5em}If $\pi$ is being learned, then ensure that $\pi(\cdot \mid S_\tau)$ is $\varepsilon$-greedy wrt $Q$\\
+\hspace*{1.5em}Until $\tau=T-1$
+\end{algobox}
+
+\section{TD($\lambda$)}
+There is also the possibility to combine information from all n-step returns. This is done by defining the $\lambda$-return as a weighted average of all n-step returns:
+$$
+G_t^\lambda = (1-\lambda)\sum_{n=1}^{\infty} \lambda^{n-1} G_{t:t+n}
+$$  
+where $\lambda \in [0,1]$ and the factor $(1-\lambda)$ normalizes the weights to sum to 1:
+$$
+\sum_{n=1}^{\infty} \lambda^{n-1} = \sum_{n=0}^{\infty} \lambda^{n} = \frac{1}{1-\lambda}
+$$ Instead of the usual return we use the $\lambda$-return to update the value function:
+$$
+V_{t+1}(S_t) = V_t(S_t) + \alpha \bigl[G_t^\lambda - V_t(S_t)\bigr]
+$$
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/chapter7/lamda_decay.png}
+    \caption{Decay of the weights in the $\lambda$-return as a function of $n$.}
+    \label{fig:lambda_decay}
+\end{figure}
+
+If an episode ends at time $T$, then the $\lambda$-return can be expanded as:
+\begin{equation}
+\begin{split}
+G_t^\lambda &= (1-\lambda)\sum_{n=1}^{T-t-1} \lambda^{n-1} G_{t:t+n} + (1-\lambda)\sum_{n=T-t}^{\infty} \lambda^{n-1} G_{t:t+n} \\
+&= (1-\lambda)\sum_{n=1}^{T-t-1} \lambda^{n-1} G_{t:t+n} + (1-\lambda)\sum_{n = T-t}^{\infty} \lambda^{n-1} G_{t}
+\end{split}
+\end{equation}
+and then computing the second sum we get:
+\begin{equation}
+\begin{split}
+G_t^\lambda &= (1-\lambda)\sum_{n=1}^{T-t-  1} \lambda^{n-1} G_{t:t+n} + (1-\lambda)G_t\sum_{n = T-t}^{\infty} \lambda^{n-1} \\
+&= (1-\lambda)\sum_{n=1}^{T-t-  1} \lambda^{n-1} G_{t:t+n} + (1-\lambda)G_t\frac{\lambda^{T-t-1}}{1-\lambda} \\
+&= (1-\lambda)\sum_{n=1}^{T-t-  1} \lambda^{n-1} G_{t:t+n} + \lambda^{T-t-1} G_t
+\end{split}
+\end{equation}
+that is the lambda return for episodic tasks.
+The weights of the n-step returns form a geometric decay as shown in Figure \ref{fig:lambda_decay}. This is intentional and expresses how far into the future we trust our rollouts. 
+
+The $\lambda$-return is a weighted average of n-step returns, where $\lambda \in [0,1]$ determines how much importance is assigned to longer returns. When $\lambda=0$, only the one-step TD return is used, resulting in TD(0). As $\lambda$ increases, longer returns receive more weight, reducing the reliance on bootstrapping. When $\lambda=1$, the $\lambda$-return becomes the full Monte Carlo return. Therefore, $\lambda$ controls the trade-off between bootstrapping and sampling, influencing the bias and variance of the return estimate.
+
+Thanks to the geometric weights, if $V$ is kept fixed during the episode the error of the $\lambda$-return is a sum of TD errors discounted by $\gamma\lambda$, where the nearest ones matter more:
+$$
+G_t^\lambda - V(S_t) = \sum_{k=0}^{T-t-1} (\gamma\lambda)^k\,\delta_{t+k}, \qquad \delta_{t+k} = R_{t+k+1} + \gamma V(S_{t+k+1}) - V(S_{t+k})
+$$
+This is the link between the forward and the backward view below.
+
+\subsection{Forward-view TD($\lambda$)}
+
+The forward view of TD($\lambda$) updates the value function using the
+$\lambda$-return, which combines information from multiple future
+$n$-step returns.
+
+Since computing the exact $\lambda$-return requires knowledge of future
+rewards up to the end of the episode, the conventional forward-view
+approach must wait until the episode is complete before performing
+the updates.
+
+\subsection{Eligibility traces and the backward view of TD($\lambda$)}
+The credit assignment problem concerns how to distribute the credit for a reward among the actions that contributed to obtaining it.
+
+\begin{itemize}
+    \item \textbf{One-step methods:} propagate the reward information only to the most recent state-action pair.
+    \item \textbf{n-step methods:} propagate the reward information to the last $n$ state-action pairs.
+\end{itemize}
+
+\textbf{Eligibility traces} extend this idea by assigning credit to previously visited states or state-action pairs, giving greater importance to those visited more recently and frequently.
+This leads to the \textbf{backward view of TD($\lambda$)}, which allows updates to be performed incrementally without waiting for the episode to end.
+\\\\
+An \textbf{eligibility trace} $E_t(s)$ is maintained for each state $s \in \mathcal{S}$, tracking how recently and frequently that state has been visited.
+
+The traces are initialized to zero and updated at every time step:
+
+\[
+E_{-1}(s) = 0
+\]
+
+\[
+E_t(s) = \gamma\lambda E_{t-1}(s) + \mathrm{1}(S_t = s)
+\]
+
+where $\mathrm{1}(S_t = s)$ is an indicator function equal to $1$ if the current state is $s$, and $0$ otherwise.
+
+\begin{itemize}
+    \item Each visit to a state increases its eligibility trace by $1$.
+    \item Between visits, the trace decays exponentially by a factor $\gamma\lambda$.
+    \item Recently and frequently visited states accumulate higher eligibility values.
+\end{itemize}
+
+In the \textbf{backward view of TD($\lambda$)}, eligibility traces allow us to update the values of all states at every time step, rather than updating only the current state as in TD(0).
+
+First, we compute the one-step TD error:
+
+\[
+\delta_t = R_{t+1} + \gamma V_t(S_{t+1}) - V_t(S_t)
+\]
+
+Then, for every state $s \in \mathcal{S}$, we update:
+
+\[
+V_{t+1}(s) = V_t(s) + \alpha \delta_t E_t(s)
+\]
+
+The TD error is therefore distributed across previously visited states, proportionally to their eligibility traces.
+
+This enables \textbf{online learning}, since updates can be performed at every time step without waiting for the episode to terminate.
+
+\begin{algobox}{Tabular TD($\lambda$) for estimating $v_\pi$}
+\raggedright
+Initialize $V(s)$ arbitrarily, for all $s \in \mathcal{S}$,
+except that $V(\text{terminal}) = 0$
+
+\medskip
+Repeat (for each episode):\\
+\hspace*{1.5em}Initialize $E(s) = 0$, for all $s \in \mathcal{S}$\\
+\hspace*{1.5em}Initialize $S$\\
+\hspace*{1.5em}Repeat (for each step of episode):\\
+\hspace*{3em}$A \leftarrow$ action given by $\pi$ for $S$\\
+\hspace*{3em}Take action $A$, observe reward $R$, and next state $S'$\\
+\hspace*{3em}$\delta \leftarrow R + \gamma V(S') - V(S)$\\
+\hspace*{3em}$E(S) \leftarrow E(S) + 1$ \quad (accumulating traces)\\
+\hspace*{3em}For all $s \in \mathcal{S}$:\\
+\hspace*{4.5em}$V(s) \leftarrow V(s) + \alpha \delta E(s)$\\
+\hspace*{4.5em}$E(s) \leftarrow \gamma\lambda E(s)$\\
+\hspace*{3em}$S \leftarrow S'$\\
+\hspace*{1.5em}until $S$ is terminal
+\end{algobox}
+
+\subsection{Forward vs. Backward View of TD($\lambda$)}
+
+The forward and backward views represent two ways of implementing
+TD($\lambda$):
+
+\begin{itemize}
+    \item \textbf{Forward view (WHAT):} updates the value function
+    towards the $\lambda$-return, combining multiple $n$-step returns.
+    Computing the exact episodic target requires future rewards,
+    so updates are performed after the episode (or using stored data).
+
+    \item \textbf{Backward view (HOW):} uses eligibility traces to
+    distribute each TD error among previously visited states,
+    allowing incremental updates at every time step.
+\end{itemize}
+
+The online backward view updates the value function at every time step,
+whereas the offline forward view computes its updates using fixed
+value estimates throughout the episode.
+
+
+\subsection{Online and Offline Updates \optbegin}
+The backward view can be implemented using two update strategies:
+
+\paragraph{Online updates}
+The value function is updated immediately at every time step:
+
+\[
+V(s) \leftarrow V(s) + \Delta V_t(s),
+\qquad
+\Delta V_t(s) = \alpha \delta_t E_t(s)
+\]
+
+Since updates are applied immediately, subsequent TD errors are computed
+using the updated value estimates.
+
+\paragraph{Offline updates}
+Updates are accumulated throughout the episode but applied only after
+the episode terminates:
+
+\[
+V(s) \leftarrow V(s) + \sum_{t=0}^{T-1} \Delta V_t(s)
+\]
+
+During the episode, the value function remains fixed, so all TD errors
+are computed using the same value estimates.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\setlength{\tabcolsep}{6pt}
+
+\begin{tabular}{llccc}
+\toprule
+\textbf{Update} & \textbf{View}
+& $\boldsymbol{\lambda = 0}$
+& $\boldsymbol{0 < \lambda < 1}$
+& $\boldsymbol{\lambda = 1}$ \\
+\midrule
+
+\multirow{2}{*}{\textbf{Offline}}
+& Backward & TD(0) & TD($\lambda$) & TD(1) \\
+& Forward  & TD(0) & Forward TD($\lambda$) & MC \\
+
+\midrule
+
+\multirow{3}{*}{\textbf{Online}}
+& Backward & TD(0) & TD($\lambda$) & TD(1) \\
+& Forward  & TD(0) & Forward TD($\lambda$) & MC \\
+& Exact Online & TD(0) & Exact Online TD($\lambda$) & Exact Online TD(1) \\
+
+\bottomrule
+\end{tabular}
+
+\caption{Comparison of TD($\lambda$) methods across forward and backward
+views, online and offline updates, and different values of $\lambda$.}
+\label{tab:td_lambda_comparison}
+\end{table}
+\bigskip
+\textbf{Key observations:}
+\begin{itemize}
+    \item \textbf{Offline:} Forward and backward views are exactly
+    equivalent for every $\lambda \in [0,1]$.
+
+    \item \textbf{Online:} Conventional backward-view TD($\lambda$)
+    is generally not exactly equivalent to the forward view
+    when $\lambda > 0$.
+
+    \item \textbf{Exact Online TD($\lambda$):} Restores exact
+    equivalence with the corresponding online forward view
+    through modified eligibility traces and updates.
+\end{itemize}
+\optendline
+
+\subsection{Other Eligibility Traces}
+There are three main variants of eligibility traces, differing in how
+they handle repeated visits to the same state:
+
+\begin{itemize}
+    \item \textbf{Accumulating traces:}
+    $E(s) \leftarrow E(s) + 1$.
+    Each visit increases the trace by $1$, allowing it to accumulate
+    beyond $1$.
+
+    \item \optbegin \textbf{Dutch traces}:
+    $E(s) \leftarrow (1-\alpha)E(s) + 1$.
+    Each visit increases the trace while limiting accumulation. \optend
+
+    \item \textbf{Replacing traces:}
+    $E(s) \leftarrow 1$.
+    Each visit resets the trace to $1$, preventing accumulation
+    beyond this value.
+\end{itemize}
+
+Between visits, all traces decay exponentially by a factor
+$\gamma\lambda$. Figure~\ref{fig:eligibility_traces_comparison}
+illustrates their different behaviors.
+
+\begin{figure}[htbp]
+\centering
+
+\begin{tikzpicture}[
+    x=0.85cm,
+    y=0.72cm,
+    trace/.style={thick, blue!70!black},
+    axis/.style={thin, black!60},
+    labelstyle/.style={font=\small, anchor=west}
+]
+
+% Parameters
+\def\visits{1.0,1.25,2.7,4.1,4.3,4.5,4.7}
+\def\decay{1.7}
+\def\endtime{7.3}
+
+% State visits timeline
+\draw[axis] (0,8.0) -- (\endtime,8.0);
+
+\foreach \t in \visits {
+    \draw[axis] (\t,7.9) -- (\t,8.2);
+}
+
+\node[labelstyle] at (7.6,8.0)
+    {Times of state visits};
+
+
+
+% Trace drawing macro
+% #1 = vertical offset
+% #2 = trace type: 0 accumulating, 1 Dutch, 2 replacing
+% #3 = label
+
+\newcommand{\drawtrace}[3]{
+
+    \draw[axis] (0,#1) -- (\endtime,#1);
+
+    \def\tracePrev{0}
+    \def\traceLevel{0}
+
+    \foreach \t in \visits {
+
+        % Exponential decay
+        \draw[trace]
+            plot[domain=\tracePrev:\t, samples=20]
+            (\x,{
+                #1 + \traceLevel *
+                exp(-\decay*(\x-\tracePrev))
+            });
+
+        % Trace before visit
+        \pgfmathsetmacro{\traceBefore}{
+            \traceLevel * exp(-\decay*(\t-\tracePrev))
+        }
+
+        % Trace after visit
+        \pgfmathsetmacro{\traceAfter}{
+            ifthenelse(#2==0,
+                \traceBefore+1,
+                ifthenelse(#2==1,
+                    0.5*\traceBefore+1,
+                    1
+                )
+            )
+        }
+
+        % Vertical jump
+        \draw[trace]
+            (\t,{#1+\traceBefore})
+            -- (\t,{#1+\traceAfter});
+
+        \xdef\tracePrev{\t}
+        \xdef\traceLevel{\traceAfter}
+    }
+
+    % Final exponential decay
+    \draw[trace]
+        plot[domain=\tracePrev:\endtime, samples=35]
+        (\x,{
+            #1 + \traceLevel *
+            exp(-\decay*(\x-\tracePrev))
+        });
+
+    % Label
+    \node[labelstyle] at (7.6,{#1+0.45}) {#3};
+}
+
+% Traces
+\drawtrace{4.6}{0}{Accumulating traces}
+\drawtrace{2.3}{1}{Dutch traces ($\alpha=0.5$)}
+\drawtrace{0}{2}{Replacing traces}
+
+\end{tikzpicture}
+
+\caption{Comparison of accumulating, Dutch, and replacing
+eligibility traces. Repeated visits increase the traces differently,
+while all traces decay exponentially between visits.}
+\label{fig:eligibility_traces_comparison}
+
+\end{figure}
+
+\section{Control}
+\subsection{Forward view SARSA($\lambda$)}
+We need to combine all n-steps Q-returns $G_{t:t+n}$:
+\[q_t^\lambda = (1-\lambda)\sum_{n=1}^{\infty} \lambda^{n-1} G_{t:t+n}\]
+\[Q(s_{t}, a_{t}) \leftarrow Q(s_{t}, a_{t})+\alpha \bigl[q_t^\lambda - Q(s_{t}, a_{t})\bigr]\]
+
+\subsection{Backward view SARSA($\lambda$)}
+Just like TD($\lambda$) for prediction we use eligibility traces in an online algorithm to update the action-value function:
+\[E_{-1}(s,a) = 0\]
+\[E_t(s,a) = \gamma\lambda E_{t-1}(s,a) + \mathrm{1}(S_t = s, A_t = a)\]
+Q is updated for every state-action pair $(s,a)$ in proportion to TD-error $\delta_t$ and the eligibility trace $E_t(s,a)$:
+\[\delta_t = R_{t+1} + \gamma Q(S_{t+1}, A_{t+1}) - Q(S_t, A_t)\]
+\[Q(s,a) \leftarrow Q(s,a) + \alpha \delta_t E_t(s,a)\]
+
+\begin{algobox}{SARSA($\lambda$) with Accumulating Eligibility Traces}
+\raggedright
+Initialize $Q(s,a)$ arbitrarily, for all $s \in \mathcal{S}$, $a \in \mathcal{A}(s)$
+
+\medskip
+Repeat (for each episode):\\
+\hspace*{1.5em}Initialize $E(s,a) = 0$, for all $s \in \mathcal{S}$, $a \in \mathcal{A}(s)$\\
+\hspace*{1.5em}Initialize $S, A$\\
+\hspace*{1.5em}Repeat (for each step of episode):\\
+\hspace*{3em}Take action $A$, observe $R, S'$\\
+\hspace*{3em}Choose $A'$ from $S'$ using policy derived from $Q$ (e.g., $\varepsilon$-greedy)\\
+\hspace*{3em}$\delta \leftarrow R + \gamma Q(S',A') - Q(S,A)$\\
+\hspace*{3em}$E(S,A) \leftarrow E(S,A) + 1$\\
+\hspace*{3em}For all $s \in \mathcal{S}$, $a \in \mathcal{A}(s)$:\\
+\hspace*{4.5em}$Q(s,a) \leftarrow Q(s,a) + \alpha \delta E(s,a)$\\
+\hspace*{4.5em}$E(s,a) \leftarrow \gamma\lambda E(s,a)$\\
+\hspace*{3em}$S \leftarrow S'$; \quad $A \leftarrow A'$\\
+\hspace*{1.5em}until $S$ is terminal
+\end{algobox}
+
+The one-step method (classic SARSA) strengthens only the last action of the sequence, the n-step method the last $n$ actions, and the trace method strengthens many actions (the degree of strengthening falls off by $\gamma\lambda$ per step back from the reward).

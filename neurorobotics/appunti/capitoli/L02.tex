@@ -1,0 +1,272 @@
+\chapter{BMI invasive}\label{ch:L02}
+
+\begin{riassunto}
+Cosa registra un elettrodo intracorticale; configurazioni degli array multielettrodo e rischi dell'impianto; i due modi di analizzare
+le registrazioni (spike sorting e LFP); modelli di popolazione e decodifica (population vector, filtro di Wiener, Kalman);
+apprendimento della BMI nel tempo; BMI invasive nell'uomo.
+\end{riassunto}
+
+\section{Registrazioni invasive}
+Nelle BMI invasive (Nicolelis, Nature 2001) gli elettrodi sono \emph{dentro} il tessuto cerebrale e registrano l'attività di singoli neuroni
+o di piccoli gruppi. Rispetto all'EEG si ottiene un segnale molto più ricco: si vedono i potenziali d'azione, cioè l'\emph{uscita} dei neuroni,
+con risoluzione del millisecondo. Il prezzo è la chirurgia, con i suoi rischi, e la stabilità limitata nel tempo.
+
+\section{Cosa viene registrato?}
+\subsection{Il potenziale d'azione}
+\begin{libro}[\sez{2.1}--\sez{2.5}]
+La membrana del neurone è un doppio strato lipidico attraversato da \emph{canali ionici} selettivi. All'esterno sono più concentrati Na$^+$, Cl$^-$ e Ca$^{2+}$,
+all'interno K$^+$ e anioni organici; le pompe attive mantengono questo squilibrio e quindi un \textbf{potenziale di riposo} di circa \SIrange{-65}{-70}{mV}.
+Se gli ingressi sinaptici portano il potenziale oltre una soglia (circa \SI{-40}{mV} nell'esempio del libro), si aprono i canali del Na$^+$: il sodio entra e il potenziale sale
+rapidamente sopra 0 mV. Poi si aprono i canali del K$^+$: il potassio esce e il potenziale ridiscende. Questa escursione è il \textbf{potenziale d'azione} o \emph{spike}.
+\begin{itemize}
+  \item Lo spike è un evento \emph{tutto-o-nulla} e stereotipato: l'informazione non sta nella forma, ma nella \textbf{frequenza di scarica} (\emph{firing rate}, spike/s) e/o nel \textbf{timing} degli spike.
+  \item Struttura del neurone: \emph{dendriti} (ingresso), \emph{soma}, \emph{assone} (uscita, spesso mielinizzato: sostanza bianca); i corpi cellulari formano la sostanza grigia.
+  \item Le \emph{sinapsi} sono in genere chimiche: lo spike presinaptico rilascia neurotrasmettitori che aprono canali sul neurone postsinaptico generando EPSP (eccitatori) o IPSP (inibitori).
+  \item Modello a soglia: il neurone somma gli EPSP/IPSP e, se la somma supera la soglia, emette uno spike. È un dispositivo ibrido analogico--digitale.
+\end{itemize}
+\end{libro}
+
+\subsection{Registrazione extracellulare}
+Un microelettrodo vicino a un neurone, ma fuori da esso, misura la differenza di potenziale rispetto a un riferimento (spesso una vite nel cranio).
+Durante lo spike il Na$^+$ entra nella cellula: lo spazio extracellulare vicino diventa negativo e si osserva prima una deflessione negativa, poi una positiva.
+L'ampiezza è inferiore al millivolt e cala con la distanza tra elettrodo e neurone.
+
+Con elettrodi in più aree (Carmena et al., PLoS Biology 2003: aree motorie frontali e parietali di entrambi gli emisferi) si registrano centinaia di neuroni
+contemporaneamente; dopo la decodifica, ogni area contribuisce in misura diversa alla ricostruzione del movimento.
+
+\section{Configurazioni degli array multielettrodo}
+\begin{itemize}
+  \item Geometria e numero di canali dipendono dal dispositivo; array tipici da 60, 64, 96, 100 o 256 elettrodi.
+  \item Diametro dell'elettrodo: \SIrange{10}{30}{\micro m}, paragonabile al soma di un neurone.
+  \item Ogni array è impiantato in una regione specifica (M1, PMd, area parietale, \dots).
+  \item \textbf{Un elettrodo registra gli spike di più neuroni} vicini, da cui il \textbf{problema della localizzazione spaziale}: quale neurone ha generato lo spike?
+  \item Soluzione hardware: il \textbf{tetrodo}, quattro fili attorcigliati, un elettrodo multisito.
+\end{itemize}
+
+\begin{libro}[\sez{3.1.1} Tetrodes and multi-unit recording]
+Con un tetrodo ogni neurone vicino ha una ``firma'' unica sui quattro siti, perché la sua distanza da ciascun filo è diversa:
+così si possono isolare fino a circa 20 neuroni con un solo tetrodo. Gli array impiantabili sono di tre tipi:
+\emph{microwire} (tungsteno, platino, acciaio), \emph{silicio} (array di Utah, $10\times10$ elettrodi lunghi 1 mm, e array di Michigan, che registrano lungo tutto lo stelo),
+e \emph{flessibili} (poliimmide, parilene), con proprietà meccaniche più vicine al tessuto e quindi meno infiammazione da taglio.
+Spesso il numero di neuroni registrabili è il 10--50\% inferiore al numero di elettrodi, perché alcuni elettrodi non danno segnali utili.
+\end{libro}
+
+\subsection{Distanza, localizzazione e interazioni}
+\begin{itemize}
+  \item L'ampiezza dello spike registrato è funzione della \textbf{distanza} tra neurone ed elettrodo. Con elettrodi multisito si può stimare la posizione del neurone per \textbf{triangolazione},
+  confrontando le ampiezze sui diversi siti.
+  \item La distribuzione geometricamente precisa dei siti permette di ricostruire anche le \textbf{relazioni spaziali} tra i neuroni isolati e le loro interazioni funzionali
+  (Buzsáki, Nat.\ Neurosci.\ 2004: cellule piramidali e interneuroni, con le coppie connesse funzionalmente identificate dalle correlazioni tra i treni di spike).
+\end{itemize}
+
+\subsection{Rischi dell'inserimento}
+\begin{itemize}
+  \item \textbf{Compressione}: inserendo l'array il tessuto si comprime (\emph{dimpling}) e la circuiteria sottostante si distorce.
+  \item \textbf{Meglio appuntito}: elettrodi più affilati riducono la distorsione e il rischio di dimpling.
+  \item \textbf{Meglio lento} (Welsh \& Schwarz, 1999): un inserimento lento produce poca compressione e poca distorsione; uno veloce provoca grande compressione e, nell'esempio del cervelletto, perdita di cellule di Purkinje.
+  \item \textbf{Cicatrice gliale}: le risposte croniche del tessuto riducono la stabilità della registrazione. La reazione gliale è uno dei fattori, insieme a quelli meccanici e a quelli legati all'elettrodo (Polikov et al., 2005).
+\end{itemize}
+
+\begin{libro}[\sez{3.1.1}, \sez{7.4}]
+Le cellule gliali circondano il dispositivo impiantato e formano prima tessuto cicatriziale e poi una guaina isolante che aumenta l'impedenza degli elettrodi:
+la qualità del segnale degrada nel tempo. La ricerca sulla biocompatibilità prova a ridurre il problema rivestendo gli elettrodi di polimeri.
+L'ECoG, che non penetra la barriera ematoencefalica, è un compromesso più stabile (vedi Capitolo~\ref{ch:L03}).
+Nonostante questi limiti, un paziente BrainGate controllava ancora un cursore a 1000 giorni dall'impianto (Simeral et al., 2011).
+\end{libro}
+
+\section{Metodi di analisi: spike sorting e LFP}
+Il segnale grezzo di un elettrodo intracorticale contiene due componenti, che si separano con un filtraggio in frequenza:
+\begin{itemize}
+  \item \textbf{alta frequenza} (circa 300 Hz -- qualche kHz): gli spike, cioè l'attività dei \emph{singoli} neuroni. Si \textbf{rilevano} con una soglia e si \textbf{assegnano} ai neuroni con un clustering basato sulla forma (\emph{spike sorting});
+  \item \textbf{bassa frequenza} (\SIrange{0.1}{300}{Hz}): il \textbf{Local Field Potential} (LFP), l'attività della \emph{popolazione} di neuroni vicini.
+\end{itemize}
+(Quiroga \& Panzeri, Nat.\ Rev.\ Neurosci.\ 2009.)
+
+\section{Spike sorting}
+\subsection{Perché serve}
+Il segnale di un elettrodo extracellulare è una miscela degli spike di più neuroni vicini (\emph{multi-unit hash}): i neuroni più vicini danno deflessioni più ampie.
+Nello studio di Nicolelis et al.\ (PNAS 2003) si registravano sei siti contemporaneamente in 5 aree corticali, 30 giorni dopo l'impianto.
+Come si separa l'attività dei singoli neuroni?
+
+\begin{libro}[\sez{4.1} Spike sorting]
+Il metodo più semplice classifica gli spike per \textbf{ampiezza di picco}, ma neuroni diversi possono avere la stessa ampiezza.
+Il metodo più usato nei sistemi commerciali è il \textbf{window discriminator}: lo sperimentatore guarda le forme d'onda allineate e piazza delle ``finestre'' per cui
+devono passare gli spike di un certo neurone. È manuale. La tendenza attuale è il \textbf{clustering automatico} delle forme d'onda, descritte con feature estratte
+tramite \textbf{PCA} o wavelet.
+\end{libro}
+
+\subsection{Procedura manuale (Nicolelis et al., 2003)}
+\begin{enumerate}
+  \setcounter{enumi}{-1}
+  \item \textbf{Soglia di tensione} per ogni canale: ogni attraversamento è un evento candidato e si ritaglia la forma d'onda attorno ad esso.
+  \item[A.] \textbf{PCA}: ogni forma d'onda è un vettore di campioni; la si proietta sulle prime due componenti principali. Nello spazio PC1--PC2 si vedono già circa 4 cluster.
+  \item[B.] \textbf{Rimozione degli artefatti}: si cercano forme spurie, per esempio artefatti da movimento facciale, e le si scarta.
+  \item[C.] \textbf{Ricalcolo della PCA} sui soli spike validi: i cluster diventano più separati.
+  \item[D.] Si isola il cluster \textbf{multi-unit} (miscela di forme, nessun periodo refrattario).
+  \item[E.] Si evidenziano manualmente gli altri cluster, uno per ciascuna \textbf{single unit} candidata.
+  \item[F.] I cluster si ``tagliano'' nello spazio PC 2D e 3D.
+  \item[G.] \textbf{Statistiche}: ogni single unit deve avere forma e ampiezza proprie, un \textbf{periodo refrattario} (nessun intervallo inter-spike, ISI, sotto circa 1--2 ms) e un istogramma degli ISI coerente.
+  Il cluster multi-unit invece non ha periodo refrattario.
+\end{enumerate}
+
+\subsection{Statistiche sulla qualità dei cluster}
+\begin{itemize}
+  \item \textbf{F della MANOVA}: verifica se i vettori medi dei cluster sono diversi. Valori grandi supportano la separazione, se valgono le ipotesi del test (normalità, omoschedasticità).
+  \item \textbf{Indice di Davies--Bouldin}: confronta la dispersione interna dei cluster con la distanza tra cluster:
+  \[
+  DB = \frac{1}{k}\sum_{i=1}^{k}\max_{j\neq i}\frac{s_i + s_j}{d(\vect c_i,\vect c_j)},
+  \]
+  dove $s_i$ è la distanza media dei punti del cluster $i$ dal suo centroide $\vect c_i$. \textbf{Più basso è meglio}: cluster compatti e lontani.
+\end{itemize}
+Queste metriche da sole non bastano: una single unit va verificata anche con il periodo refrattario, la forma d'onda e la stabilità della registrazione nel tempo.
+
+Risultato di Nicolelis et al.\ (2003): da \textbf{384 microfili impiantati} si sono isolate \textbf{247 single unit}.
+
+\section{Modellazione e decodifica dell'attività di popolazione}
+Dai dati grezzi, attraverso lo spike sorting, si ottiene l'attività dei singoli neuroni (firing rate in bin temporali), che diventa l'ingresso del modello di decodifica.
+Il protocollo di Carmena et al.\ (2003):
+\begin{enumerate}
+  \item la scimmia esegue un compito (reaching/grasping) con un joystick o un \emph{pole} e si registrano insieme neuroni e cinematica;
+  \item si addestra un modello che predice la cinematica dai firing rate;
+  \item si passa al \emph{brain control}: il cursore o il robot è mosso dal modello e il braccio vero può restare fermo.
+\end{enumerate}
+
+\subsection{Population vector (Georgopoulos et al., Science 1986)}
+\paragraph{Tuning direzionale.} Si registra un neurone di M1 mentre la scimmia esegue movimenti di reaching in diverse direzioni (5 ripetizioni per direzione).
+Il firing rate varia con la direzione in modo approssimativamente cosinusoidale:
+\[
+r_i(\theta) \approx b_i + k_i\cos(\theta - \theta_i^{pref}).
+\]
+La \textbf{direzione preferita} $\theta_i^{pref}$ è quella di massima scarica.
+
+\paragraph{Contributi individuali.} Ogni neurone ``vota'' per la propria direzione preferita con un peso pari alla sua attività:
+\[
+\vect v_i(t) = r_i(t)\,\vect p_i,
+\]
+dove $i$ è l'indice del neurone, $t$ il bin temporale corrente, $\vect p_i$ il versore della direzione preferita e $r_i(t)$ il firing rate nel bin.
+
+\paragraph{Somma e direzione.}
+\[
+\vect P(t) = \sum_{i=1}^{N} r_i(t)\,\vect p_i,\qquad \hat\theta(t) = \atantwo\!\big(P_y(t), P_x(t)\big).
+\]
+L'angolo del vettore risultante stima la direzione del movimento. Si usa $\atantwo$ e non $\arctan(P_y/P_x)$ perché restituisce l'angolo nel quadrante corretto, in $(-\pi,\pi]$.
+
+\begin{libro}[\sez{6.2.2}, \sez{7.1.2} -- Eq.\,7.1]
+Rao scrive il population vector con firing rate normalizzati:
+\[
+\vect d \;=\; \sum_i \frac{r_i - r_{0,i}}{r_{\max,i}}\;\vect p_i ,
+\]
+dove $r_{0,i}$ è il firing rate di baseline e $r_{\max,i}$ quello massimo. Sottrarre la baseline è essenziale: un neurone che scarica a 20 spike/s ``a riposo''
+non deve spingere il vettore verso la propria direzione preferita. La normalizzazione evita che i neuroni con guadagno maggiore dominino.
+Nell'esperimento di Velliste et al.\ (2008) il population vector era 4D (velocità X, Y, Z dell'end-effector + velocità di apertura della pinza);
+la velocità veniva integrata per ottenere la posizione e convertita in angoli giunto con la cinematica inversa. Una scimmia con \textbf{116 neuroni di M1} si autoalimentava
+con un successo del 61\% sull'intero compito e del 98\% sul solo posizionamento.
+\end{libro}
+
+\paragraph{Quando funziona bene?}
+\begin{itemize}
+  \item le direzioni preferite \textbf{coprono} uniformemente lo spazio dei movimenti;
+  \item le curve di tuning hanno \textbf{forme e guadagni paragonabili};
+  \item l'attività di \textbf{baseline} è rimossa o bilanciata.
+\end{itemize}
+Un campionamento non uniforme (es. molti neuroni con direzione preferita ``a destra'') o un tuning disomogeneo \textbf{distorcono la stima}.
+Alternative: coefficienti lineari appresi dai dati (\textbf{filtro di Wiener}) o stima dello stato nel tempo (\textbf{filtro di Kalman}).
+
+\subsection{Modello lineare: il filtro di Wiener}
+Una variabile motoria (es. posizione della mano $x$) si stima come \textbf{somma pesata dei firing rate} dei neuroni negli ultimi istanti:
+\[
+y(t) = b + \sum_{u=-m}^{n} \vect a(u)\T\vect x(t-u) + \varepsilon(t),
+\]
+dove $\vect x(t-u)$ è il vettore dei firing rate di tutti i neuroni con ritardo $u$, $\vect a(u)$ il vettore dei pesi al ritardo $u$, $b$ un offset,
+$y(t)$ la traiettoria ricostruita ed $\varepsilon(t)$ l'errore residuo. In un uso causale (online) si usano solo ritardi nel passato ($m=0$).
+\begin{itemize}
+  \item È una \textbf{regressione lineare multidimensionale} (filtro di Wiener).
+  \item Nella \textbf{calibrazione}, dati $y(t)$ (cinematica misurata) e i firing rate, il modello impara $\vect a(u)$ ai minimi quadrati.
+  \item Carmena et al.: firing rate in bin da \textbf{100 ms}, \textbf{10 bin nel passato} (1 s di storia) per predire la cinematica in ogni istante;
+  modello addestrato su \textbf{10 minuti} di dati precedenti.
+  \item Decoder e parametri sono \textbf{soggetto-dipendenti}: numero di neuroni, numero di lag, dimensione dei bin vanno scelti per ciascun animale.
+  \item Si addestrano \textbf{modelli indipendenti} per le coordinate X, Y, Z della mano, per la velocità X, Y e per la forza di presa (\emph{gripping force}).
+  \item Il contributo alla predizione varia tra aree e tra unità: si può stimare con un'analisi di \emph{neuron dropping}, togliendo neuroni e misurando il calo di prestazioni.
+\end{itemize}
+
+\begin{libro}[\sez{5.2.1} Linear regression -- soluzione ai minimi quadrati]
+Se si impilano in una matrice $U$ (una riga per istante temporale) tutti i firing rate ritardati più una colonna di 1 per l'offset, e in un vettore $\vect d$ la cinematica,
+il problema è
+\[
+\min_{\vect w}\;E(\vect w)=\lVert \vect d - U\vect w\rVert^2
+\quad\Rightarrow\quad
+\nabla_{\vect w}E = -2U\T(\vect d - U\vect w) = 0
+\quad\Rightarrow\quad
+\vect w = (U\T U)^{-1}U\T\vect d .
+\]
+$(U\T U)^{-1}U\T$ è la \emph{pseudoinversa di Moore--Penrose}. La regressione lineare è sorprendentemente efficace nelle BCI invasive, veloce e semplice,
+ma non dà una stima dell'incertezza. In Wessberg et al.\ (2000) una rete neurale non ha fatto meglio del filtro lineare (correlazione 0,6--0,7 con la traiettoria reale);
+il modello veniva \textbf{ri-addestrato continuamente sugli ultimi 10 minuti} per seguire le non stazionarietà.
+\end{libro}
+
+\begin{libro}[\sez{4.4.5}, \sez{7.2.1} -- il filtro di Kalman come decoder]
+Wu, Black et al.\ (2006) modellano lo stato cinematico $\vect x_t=[p_x,p_y,v_x,v_y,a_x,a_y]\T$ e le osservazioni $\vect y_t$ (firing rate) con due equazioni lineari gaussiane:
+\[
+\vect x_t = A\vect x_{t-1} + \vect n_t,\qquad \vect y_t = B\vect x_t + \vect m_t,\qquad \vect n_t\sim\mathcal N(0,Q),\ \vect m_t\sim\mathcal N(0,R).
+\]
+A ogni passo il filtro \emph{predice} lo stato con la dinamica ($\bar{\vect x}_t=A\hat{\vect x}_{t-1}$, $M_t = AS_{t-1}A\T + Q$) e lo \emph{corregge} con l'errore di predizione dell'osservazione:
+\[
+\hat{\vect x}_t = \bar{\vect x}_t + K_t(\vect y_t - B\bar{\vect x}_t),\qquad K_t = S_tB\T R^{-1},\qquad S_t = (B\T R^{-1}B + M_t^{-1})^{-1}.
+\]
+Se il rumore di misura $R$ è grande, il guadagno $K_t$ è piccolo e ci si fida di più della dinamica. $A,B,Q,R$ si stimano dai dati di training.
+Con lag diversi per ogni neurone (0--280 ms) il Kalman ha superato sia il population vector sia il filtro lineare. Anche nell'uomo (Kim et al., 2008)
+il Kalman e il controllo in \emph{velocità} invece che in posizione migliorano il controllo del cursore.
+\end{libro}
+
+\section{BMI invasive in azione}
+Velliste et al.\ (Nature, 2008): due scimmie controllano un braccio robotico antropomorfo con pinza e si autoalimentano.
+La predizione e il controllo del robot avvengono in tempo reale; il braccio della scimmia è trattenuto.
+
+\section{Apprendimento della BMI nel tempo: plasticità a lungo termine}
+Carmena et al.\ (2003) osservano:
+\begin{itemize}
+  \item un \textbf{trend positivo} delle prestazioni attraverso le sessioni, cioè un effetto di apprendimento;
+  \item un calo e poi un nuovo recupero quando si introduce il robot, che ha una sua dinamica a cui adattarsi;
+  \item il \textbf{contributo neurale alla predizione della posizione aumenta} con il training, perché la posizione è la variabile usata per controllare la BMI;
+  la predizione della \textbf{velocità} non mostra un trend paragonabile.
+\end{itemize}
+Gli effetti di apprendimento dipendono quindi dalla \textbf{variabile usata per il controllo}: il cervello si adatta a ciò che riceve come feedback.
+
+\begin{libro}[\sez{7.4.1} -- formazione di una rappresentazione corticale stabile]
+Ganguly \& Carmena (2009) tengono \textbf{fisso} un decoder lineare per 19 giorni. Le prestazioni migliorano nei primi 10 giorni e poi restano vicine al 100\%
+fin dall'inizio di ogni sessione; le traiettorie diventano più dirette e stereotipate. Il risultato più sorprendente: anche \textbf{mescolando a caso i pesi} del decoder
+(\emph{shuffled decoder}) l'animale recupera un controllo accurato in pochi giorni. La corteccia è abbastanza plastica da imparare una mappa arbitraria,
+come già nell'esperimento di Fetz del 1969 (\emph{operant conditioning}, \sez{7.1.1}). Una BMI quindi non è solo un decoder: è anche una \emph{abilità appresa} dall'utente
+(Capitolo~\ref{ch:L12}).
+\end{libro}
+
+\section{Registrazioni multi-unit nell'uomo}
+Hochberg et al.\ (Nature 2006) e il commento di Leigh et al.\ (Nature 2006) descrivono il primo trial clinico BrainGate.
+\begin{libro}[\sez{7.3.1} Cursor and robotic control using a multielectrode array implant]
+Il sensore BrainGate (array $10\times10$, elettrodi lunghi 1 mm, area $4\times4$ mm) è stato impiantato nell'area della mano di M1 di un uomo tetraplegico (MN),
+3 anni dopo la lesione midollare. I neuroni di M1 si modulavano ancora con i movimenti \emph{immaginati}: alcuni erano selettivi (aprire/chiudere la mano,
+flettere il polso), altri rispondevano a tutto. Un filtro lineare (pseudoinversa) mappava fino a \textbf{73 neuroni} nell'ultimo secondo (\textbf{20 bin da 50 ms})
+sulla posizione del cursore; la calibrazione chiedeva al soggetto di \emph{immaginare} di seguire un cursore mosso da un tecnico.
+Correlazione con il cursore del tecnico: circa 0,5. MN ha aperto le e-mail, regolato la TV, giocato a Pong, aperto e chiuso una mano protesica e spostato oggetti con un braccio robotico.
+\end{libro}
+
+\section{Local Field Potentials (LFP)}
+\subsection{Che cosa sono}
+\begin{itemize}
+  \item Il LFP è la \textbf{componente a bassa frequenza} (\SIrange{0.1}{300}{Hz}) del segnale registrato.
+  \item Riflette l'\textbf{attività dendritica sommata} dei neuroni in una sfera di raggio \SIrange{50}{300}{\micro m} attorno all'elettrodo.
+  \item È più correlato con l'\textbf{ingresso} di un'area (sinapsi, potenziali post-sinaptici), mentre gli spike riflettono la sua \textbf{uscita}.
+  \item È un'alternativa seria agli spike: \textbf{più facile da misurare} (non serve lo spike sorting, ed è più robusto alla cicatrice gliale e al ``drift'' dei neuroni)
+  e porta informazione sull'\textbf{intenzione motoria}.
+\end{itemize}
+È lo stesso tipo di segnale (potenziali post-sinaptici sincronizzati) che, molto più attenuato e spazialmente filtrato, si registra con ECoG ed EEG (Capitolo~\ref{ch:L03}).
+
+\subsection{LFP e decodifica della direzione}
+\begin{itemize}
+  \item Rickert et al.\ (J.\ Neurosci.\ 2005): l'\textbf{ampiezza spettrale} dei LFP di corteccia motoria varia con la direzione del movimento;
+  il tuning \textbf{dipende dalla banda di frequenza} (bande basse e alte hanno tuning diversi). Le feature spettrali permettono di decodificare la direzione.
+  \item La \emph{decoding power} DP è la frazione di direzioni decodificate correttamente; più canali e combinazioni di bande ben scelte migliorano la decodifica.
+  \item Mehring et al.\ (Nat.\ Neurosci.\ 2003): target e traiettorie del movimento si decodificano da LFP multicanale con prestazioni \textbf{paragonabili alla single-unit activity} (SUA) in quel compito.
+\end{itemize}
+Questa idea (potenza in bande di frequenza come feature, scelta delle bande più informative) è la stessa che si usa per l'EEG nelle BMI a immaginazione motoria
+(Capitoli~\ref{ch:L06}, \ref{ch:L07}, \ref{ch:L09}).

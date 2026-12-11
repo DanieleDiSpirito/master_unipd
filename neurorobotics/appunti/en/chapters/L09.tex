@@ -1,0 +1,165 @@
+\chapter{Features and feature selection}\label{ch:L09}
+
+\begin{riassunto}
+What a feature is; features in the different BMIs; features in MI BMIs (temporal and spectral domain); why and how to select features (Fisher score, CVA, $r^2$);
+feature maps, stability and neurophysiological meaning; the feature vector.
+\end{riassunto}
+
+\section{The road so far}
+\begin{itemize}
+  \item MI tasks are associated with changes in EEG power.
+  \item Spatial filters (Laplacian) increase spatial localization.
+  \item Spectro-temporal analyses (PSD) increase spectral resolution.
+\end{itemize}
+What is the purpose of all this processing? \textbf{To identify and enhance the signal characteristics specifically related to the tasks performed by the user.}
+
+The MI workflow: \textbf{buffering} (accumulating chunks, e.g.\ 1 s) $\to$ \textbf{pre-processing} (DC removal, spatial filter) $\to$ \textbf{power} (log band, PSD) $\to$
+\textbf{feature extraction and selection} $\to$ classification.
+
+\section{The concept of feature}
+\begin{definizione}[Feature]
+Given an EEG oscillation, a feature is a specific characteristic describing the evolution of the signal.
+In a BMI, a feature is \textbf{informative} if it evolves differently depending on the task performed, i.e.\ if it is \textbf{discriminative} with respect to the task.
+\end{definizione}
+\begin{itemize}
+  \item Features change according to the nature of the signal and the task: amplitude [V], phase [deg], power spectral density [dB], connectivity [r], \dots
+  \item They can belong to different domains: temporal, spatial, frequency, or combinations.
+\end{itemize}
+
+\subsection{Examples of features in BMIs}
+The slide leaves the table to be completed. A possible solution:
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lXlX}
+\toprule
+BMI & Prior knowledge & Domain & Features \\
+\midrule
+SSVEP & the occipital cortex oscillates at the frequency of the fixated stimulus (and harmonics) & frequency (+ space) & power/amplitude at the stimulation frequencies and harmonics on O1, Oz, O2 \\
+P300 & positive peak about 300 ms after the rare stimulus, centro-parietal & time (+ space) & peak amplitude and latency on Cz/CPz/Pz; epoch samples \\
+SMR & ERD/ERS in $\mu/\beta$ over C3, Cz, C4 depending on the body part & frequency + space & (log) power per channel--frequency pair \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Features in MI BMIs}
+Here the signal \textbf{power} is considered (it is not the only possible characteristic).
+
+\subsection{Temporal domain (log band power)}
+A feature can be the mean power value during the task, for example F1 = power on [C3, $\mu$ band]: about $0.0$ for one class and about $-0.6$ for the other.
+An elementary decoder:
+\[
+\text{chunk } [32\times16] \xrightarrow{\text{Laplacian}} \xrightarrow{\text{log-band }\mu} \xrightarrow{\text{channel C3}} \text{threshold: }
+\begin{cases} > -0.4 \Rightarrow \text{both feet}\\ < -0.4 \Rightarrow \text{both hands}\end{cases}
+\]
+With 16 channels and 2 bands ($\mu$, $\beta$) the informative features must be found among $16\times2 = 32$. This is feasible, but the modulation might concern only \emph{sub-bands}.
+
+\subsection{Spectral domain (PSD)}
+With the PSD the power is considered for each channel and frequency. Example:
+\begin{itemize}
+  \item F1 = [C3, 20 Hz]: both hands about $-1.6$, both feet about $-0.8$;
+  \item F2 = [C3, 12 Hz]: both hands about $-0.9$, both feet about $+0.5$.
+\end{itemize}
+With 16 channels and 23 frequencies (4--48 Hz, 2 Hz step) the candidate features are $16\times23 = 368$.
+
+\section{Why select the most discriminative features}
+\begin{enumerate}
+  \item by increasing the dimensions (PSD) the number of possible features becomes \textbf{too high};
+  \item most features \textbf{carry no useful information} (they are not modulated by the task);
+  \item non-informative features \textbf{introduce noise} into the decoder (and worsen the covariance estimate, Chapter~\ref{ch:L10});
+  \item people (probably) learn to modulate only a \textbf{limited number} of features;
+  \item with few features one can \textbf{check their neurophysiological meaning} (spatial and spectral location).
+\end{enumerate}
+
+\section{Selection methods}
+\textbf{Motivations}: reduce the number of features; identify only the discriminative (task-related) ones; identify \textbf{stable} patterns.\\
+\textbf{How}: with task-related observations, discriminative metrics are built using prior knowledge (the labels).\\
+\textbf{Common methods}:
+\begin{enumerate}
+  \item \textbf{Fisher score};
+  \item \textbf{Canonical Variates Analysis} (CVA) (Galán et al., 2007);
+  \item \textbf{coefficient of determination $r^2$}.
+\end{enumerate}
+
+\subsection{Fisher score}
+Let $F$ be the feature matrix $[\text{observations}\times\text{features}]$; in the SMR case $[N\times(\text{channels}\cdot\text{frequencies})]$, with $N$ the number of observations (windows).
+For each feature $F_k$ the Fisher score measures the distance between the distributions of the two classes:
+\[
+FS(k) = \frac{\left|\mu_{C_1}(k) - \mu_{C_2}(k)\right|}{\sqrt{\sigma^2_{C_1}(k) + \sigma^2_{C_2}(k)}},
+\]
+with $\mu_{C_i}$ the mean and $\sigma_{C_i}$ the standard deviation of class $C_i$ for feature $k$.
+\begin{itemize}
+  \item A large numerator (distant means) and a small denominator (compact classes) give a high FS and a discriminative feature.
+  \item Observations should be roughly \textbf{balanced} between classes.
+  \item \textbf{Outliers} can be removed before the computation.
+  \item It is a \textbf{univariate} criterion: it evaluates each feature on its own and does not see redundancy (two correlated features can both have a high FS without adding information).
+  It is LDA's Fisher criterion (Chapter~\ref{ch:L10}) applied one dimension at a time.
+\end{itemize}
+\begin{attenzione}[variants of the formula]
+There is also the form $\frac{(\mu_1-\mu_2)^2}{\sigma_1^2+\sigma_2^2}$, used in \file{lab07}: it is the square of the slide's one, so it ranks features in the same order. Only the absolute values (and thresholds) change.
+\end{attenzione}
+
+\paragraph{Fisher score for MI.} 2 classes (both hands vs both feet), 16 channels, PSD on 23 frequencies (4--48 Hz, 2 Hz step): the Fisher score has $23\times16 = 368$ values
+(the slide says 386: typo).
+
+\subsection{Coefficient of determination \texorpdfstring{$r^2$}{r2}}
+With the label encoded as $y\in\{0,1\}$, $r$ is the Pearson correlation between the feature and the label (point-biserial correlation) and $r^2$ is the fraction of the feature variance
+explained by the class:
+\[
+r^2(k) = \frac{\mathrm{cov}(F_k,y)^2}{\var(F_k)\var(y)}
+= \frac{n_1n_2}{(n_1+n_2)^2}\,\frac{(\mu_1-\mu_2)^2}{\sigma^2_{F_k}},
+\]
+where $\sigma^2_{F_k}$ is the total variance (both classes). Here too, distant means and small variance matter. It is the criterion used by Wolpaw/McFarland and by the Berlin BCI (see \sez{8.1.2}, \sez{9.1.1}).
+
+\subsection{Canonical Variates Analysis (CVA)}
+CVA (Galán et al., 2007) generalizes LDA to the multi-class case: it looks for the linear combinations of features (\emph{canonical variates}) that maximize the ratio between
+\emph{between}-class and \emph{within}-class scatter (the same $S_W^{-1}S_B$ as in Chapter~\ref{ch:L10}). From the correlation between each original feature and the canonical variates a
+\emph{discriminant power} per feature is derived, used to rank them. Unlike the Fisher score it is multivariate and works with more than two classes.
+
+\section{Feature maps}
+The Fisher score is arranged in a $[\text{channels}\times\text{frequencies}]$ map, one per run:
+\begin{itemize}
+  \item blue (FS about 0) = no discrimination; red (high FS) = strong discrimination;
+  \item key components for choosing:
+  \begin{itemize}
+    \item \textbf{neurophysiological meaning}: plausible spatial and spectral location (e.g.\ C3/C1 at 12--14 Hz, i.e.\ left/right hand in $\mu$; Cz in $\beta$ for the feet);
+    \item \textbf{stability over time}: the feature must be discriminative in \emph{all} runs, not only in the average.
+  \end{itemize}
+  \item Example from the slide: from the runs and their average, C3 and C1 at 12 and 14 Hz are selected.
+\end{itemize}
+
+\section{The feature vector}
+\begin{enumerate}
+  \item PSD extraction;
+  \item evolution of each feature over time, matrix $[\text{windows}\times(\text{channels}\cdot\text{frequencies})]$;
+  \item computation of the Fisher score;
+  \item selection of the most discriminative features.
+\end{enumerate}
+The \textbf{feature vector} contains the \textbf{indices} of the most discriminative features $[F_1, F_2, \dots, F_N]$, i.e.\ the channel--frequency pairs.
+Online, at each frame, only those $N$ values are extracted from the $[23\times16]$ PSD and sent to the classifier.
+
+\begin{lab}[Lab07 -- \file{lab07/lab07.m}]
+The lab reuses the \texttt{.mat} files of HW2 (PSD $[\text{windows}\times23\times16]$, events in windows).
+\begin{enumerate}
+  \item it concatenates the 3 runs (shifting the events in windows) and labels each window with the cue class, from cue onset to the end of continuous feedback, \emph{excluding} fixation;
+  \item it removes windows with non-positive PSD and computes the \textbf{log} of the PSD;
+  \item \texttt{reshape} into $X$: $[\text{windows}\times368]$; column $j$ corresponds to frequency \texttt{mod(j-1,23)+1} and channel \texttt{floor((j-1)/23)+1} (verified with an explicit check on C3 at 12 Hz);
+  \item \textbf{Fisher score} for each run and on the pooled data, with the form $(\mu_h-\mu_f)^2/(\sigma_h^2+\sigma_f^2)$; features with denominator about 0 are marked as invalid;
+  \item $[\text{frequencies}\times\text{channels}]$ maps per run and pooled; selection of the 2 best features; scatter plot of the two features per class.
+\end{enumerate}
+Results (from the code comments):
+\begin{itemize}
+  \item best region in all three runs: \textbf{Cz at 22--24 Hz} (FS 1.59; 1.35; 1.53), hence stable. Sign: hands has a higher log-PSD, i.e.\ the \emph{feet} produce a $\beta$ ERD at the vertex, consistent with HW2;
+  \item secondary region in $\mu$ (10--14 Hz) over C1/C3, less stable (C3 at 12 Hz: 0.81; 1.03; 0.49);
+  \item selected \textbf{Cz 24 Hz} (1.47) and \textbf{Cz 22 Hz} (1.20): they are neighbouring bins of the same channel and therefore \textbf{strongly correlated}. Together they add little: a less redundant alternative would be Cz 24 Hz + C1 12 Hz;
+  \item limitations: a single subject; overlapping windows are correlated (7143 windows are not 7143 independent samples: there are only 90 trials);
+  selection was done on \emph{all} data, whereas in a real evaluation it must be done \emph{only} on the training set (circularity, Chapter~\ref{ch:L10}).
+\end{itemize}
+\end{lab}
+
+\section{Summary}
+\begin{itemize}
+  \item A feature is a characteristic describing the evolution of the signal; its domain depends on the type of BMI.
+  \item In MI the main feature is the evolution of the signal \textbf{power}.
+  \item As dimensionality grows (PSD) the most discriminative features must be selected; the Fisher score measures discriminability.
+  \item Selection must be based on: \textbf{discriminability}, \textbf{neurophysiological meaning}, \textbf{stability}.
+\end{itemize}

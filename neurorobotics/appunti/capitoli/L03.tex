@@ -1,0 +1,201 @@
+\chapter{Dai neuroni all'EEG}\label{ch:L03}
+
+\begin{riassunto}
+Organizzazione del cervello; da dove nasce il segnale EEG (cellule piramidali, potenziali post-sinaptici, sincronia); caratteristiche dell'EEG come serie temporale;
+bande di frequenza e legge di potenza $1/f$; il ritmo alfa come oscillazione ``a vuoto''; attività evocata e attività self-paced.
+\end{riassunto}
+
+Con questa lezione si passa dal blocco di acquisizione invasivo a quello non invasivo: il resto del corso riguarda l'EEG.
+
+\section{Organizzazione del cervello}
+Due solchi principali dividono la corteccia: il \textbf{solco centrale} (di Rolando), che separa lobo frontale e parietale, e il \textbf{solco laterale} (di Silvio),
+che separa il lobo temporale. Sotto ci sono cervelletto, midollo allungato e midollo spinale.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Lobo & Funzioni principali \\
+\midrule
+Frontale & decision making, \textbf{pianificazione motoria}; contiene la corteccia motoria primaria (davanti al solco centrale) \\
+Parietale & elaborazione spaziale, problem solving, attenzione, integrazione sensoriale; contiene la corteccia somatosensoriale primaria (dietro al solco centrale) \\
+Occipitale & elaborazione visiva \\
+Temporale & memoria, linguaggio, udito \\
+Cervelletto & coordinazione dei movimenti \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{libro}[\sez{2.7} Brain organization, anatomy, and function]
+Il sistema nervoso si divide in centrale (encefalo e midollo spinale) e periferico (somatico e autonomo). Il midollo spinale porta i comandi motori discendenti
+e il feedback sensoriale ascendente e gestisce i riflessi. Il tronco encefalico (bulbo, ponte, mesencefalo) regola funzioni di base: respirazione, tono muscolare, sonno.
+Il talamo è la ``stazione di relè'' verso la corteccia di tutte le informazioni sensoriali, tranne l'olfatto. I gangli della base intervengono nel controllo motorio e nella selezione delle azioni
+(sono il bersaglio della DBS, Capitolo~\ref{ch:L01}).
+La \textbf{neocorteccia} è spessa circa 3 mm, ha \textbf{sei strati}, circa 30 miliardi di neuroni e circa $10^4$ sinapsi per neurone.
+Il tipo di neurone più comune è la \textbf{cellula piramidale}, organizzata in \emph{colonne perpendicolari alla superficie corticale}.
+Gli ingressi a un'area arrivano negli strati intermedi e le uscite partono dagli strati superiori e inferiori.
+Aree motorie (numerazione di Brodmann): \textbf{motoria primaria M1 (area 4)}, \textbf{premotoria e supplementare motoria (area 6)}; aree sensoriali:
+\textbf{somatosensoriale (aree 3,1,2)}, visiva (17,18,19), uditiva (41,42); aree associative: prefrontale, parietale posteriore (5,7), inferotemporale.
+\end{libro}
+
+\section{La sorgente del segnale EEG}
+\subsection{Gli strati della neocorteccia}
+La neocorteccia ha sei strati, ma lo spessore relativo cambia da area ad area: nella corteccia motoria primaria lo strato V (uscita, grandi cellule piramidali) è molto sviluppato;
+nella corteccia visiva primaria è lo strato IV (ingresso dal talamo) a essere molto spesso. Lo stesso schema è diversamente ``tarato'' a seconda della funzione.
+
+\subsection{Propagazione del potenziale d'azione}
+Il potenziale d'azione viaggia lungo l'assone; nelle fibre mielinizzate salta da un nodo di Ranvier al successivo (conduzione saltatoria), molto più velocemente.
+Ma \textbf{non sono i potenziali d'azione a generare l'EEG}:
+\begin{itemize}
+  \item durano circa 1 ms e hanno una configurazione a quadrupolo, il cui campo decade rapidamente con la distanza;
+  \item in una popolazione non sono sincroni al millisecondo, quindi si cancellano a vicenda.
+\end{itemize}
+
+\subsection{Le cellule piramidali}
+L'EEG nasce soprattutto dai \textbf{potenziali post-sinaptici} (EPSP/IPSP) sui dendriti apicali delle \textbf{cellule piramidali}, che hanno tre vantaggi biofisici:
+\begin{itemize}
+  \item \textbf{orientamento radiale simile}: i dendriti apicali sono paralleli tra loro e perpendicolari alla superficie corticale, quindi i dipoli di neuroni vicini \emph{si sommano} invece di cancellarsi;
+  \item \textbf{scarica in sincronia}: molti neuroni ricevono lo stesso ingresso nello stesso momento;
+  \item \textbf{lunga durata dei potenziali}: i potenziali post-sinaptici durano decine di ms, quindi si sovrappongono nel tempo anche se non perfettamente sincroni.
+\end{itemize}
+Una corrente sinaptica che entra nel dendrite apicale crea un \emph{dipolo} (pozzo di corrente in superficie, sorgente in profondità o viceversa).
+Ogni dipolo è minuscolo; l'EEG vede la \emph{somma} di milioni di dipoli allineati e sincroni.
+
+\begin{libro}[\sez{3.1.2}]
+L'EEG riflette la somma dei potenziali post-sinaptici di molte migliaia di neuroni orientati \emph{radialmente} rispetto allo scalpo.
+Le correnti \emph{tangenziali} non si vedono, e nemmeno le sorgenti profonde, perché il campo cala con il quadrato della distanza.
+Per questo l'EEG cattura soprattutto la corteccia, la cui disposizione colonnare e vicinanza al cranio favoriscono la registrazione.
+\end{libro}
+
+\section{Dalla popolazione di neuroni all'EEG}
+L'EEG è il risultato di una \textbf{popolazione di neuroni}. L'ampiezza del segnale dipende soprattutto dalla \emph{sincronia}, non dal numero di neuroni attivi:
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+\textbf{Aumento dell'ampiezza EEG} & \textbf{Diminuzione dell'ampiezza EEG} \\
+\midrule
+I neuroni di una regione rispondono \emph{insieme}, per esempio a uno stimolo esterno o a riposo, quando oscillano in fase &
+Solo una parte dei neuroni viene reclutata, ciascuno con la propria attività specifica, quindi le fasi non sono allineate \\
+\bottomrule
+\end{tabularx}
+\end{center}
+È il paradosso apparente su cui si basano ERD ed ERS (Capitolo~\ref{ch:L06}): un'area \emph{che lavora} produce un EEG di \emph{ampiezza minore}, perché i suoi neuroni
+si desincronizzano per elaborare informazioni diverse.
+
+\section{Il segnale EEG}
+\begin{definizione}[EEG]
+L'elettroencefalogramma è una tecnica non invasiva che registra l'attività elettrica del cervello con elettrodi posti sullo scalpo.
+\end{definizione}
+Dal punto di vista dell'analisi dei segnali:
+\begin{itemize}
+  \item l'EEG è una \textbf{serie temporale} multicanale, cioè una matrice \texttt{[campioni $\times$ canali]};
+  \item l'ampiezza va da \SIrange{10}{100}{\micro V}, mentre l'ECG è dell'ordine dei mV;
+  \item è \textbf{non stazionario}: media, varianza e spettro cambiano nel tempo (stato mentale, fatica, attenzione, impedenza degli elettrodi);
+  \item il rapporto segnale/rumore (\textbf{SNR}) dell'EEG grezzo è \textbf{basso};
+  \item è fortemente affetto da \textbf{artefatti}: oculari (EOG: blink, movimenti), muscolari (EMG: mascella, collo, fronte), cardiaci (ECG), rete elettrica (50 Hz in Europa), movimento dei cavi.
+\end{itemize}
+
+\begin{libro}[\sez{3.1.2}, \sez{4.6}]
+Gli artefatti di origine biologica hanno firme spettrali caratteristiche: gli \textbf{EOG} producono deflessioni ampie a 3--4 Hz e sotto, gli \textbf{EMG} sono massimi
+sopra i 30 Hz. Altre sorgenti di rumore sono le variazioni di impedenza e lo stato psicologico dell'utente (noia, distrazione, stress, frustrazione per gli errori della BCI).
+Dopo la digitalizzazione si applica spesso un passa-banda 1--50 Hz e un \emph{notch} a 50/60 Hz.
+\end{libro}
+
+\begin{lab}[Lab01 -- \file{lab01/plotting.m}]
+Il primo laboratorio carica un GDF con \texttt{sload} (toolbox BioSig) e, per ogni canale, stima la densità di probabilità dei campioni con \texttt{ksdensity};
+poi disegna la deviazione standard in funzione della media di ogni canale. Si vede che l'EEG ha ampiezze dell'ordine delle decine di $\mu$V,
+distribuzioni approssimativamente centrate, e che canali diversi hanno offset e varianze diversi (drift DC, impedenze diverse): ecco perché servono detrending e spatial filtering (Capitolo~\ref{ch:L07}).
+\end{lab}
+
+\begin{lab}[Lab02 -- \file{lab02/lab02.m}]
+Il primo GDF offline ha \texttt{s} di dimensione $172032\times17$: 16 canali EEG + 1 canale di trigger, $f_s=\SI{512}{Hz}$, quindi $172032/512 = \SI{336}{s}$ di registrazione.
+Il laboratorio disegna 5 s dei primi tre canali (ampiezze entro $\pm\SI{80}{\micro V}$) e sovrappone gli eventi \texttt{h.EVENT} (\texttt{TYP}, \texttt{POS}, \texttt{DUR}).
+\end{lab}
+
+\section{L'EEG come sistema oscillatorio multi-frequenza}
+Per convenzione l'EEG si divide in bande, ciascuna associata, in modo grossolano, a uno stato:
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+Banda & Slide & Libro (\sez{3.1.2}) & Stato associato \\
+\midrule
+$\delta$ (delta) & $<4$ Hz & 0,5--4 Hz & sonno a onde lente, neonati \\
+$\theta$ (theta) & 4--7 Hz & 4--8 Hz & sonnolenza, ``idling'' \\
+$\alpha$ (alpha) & 8--15 Hz & 8--13 Hz & rilassamento, inibizione, occhi chiusi (occipitale) \\
+$\mu$ (mu) & -- & 8--12 Hz & ``alpha'' delle aree sensorimotorie, a riposo motorio \\
+$\beta$ (beta) & 15--32 Hz & 13--30 Hz & pensiero attivo, concentrazione, allerta \\
+$\gamma$ (gamma) & $>32$ Hz & 30--100 Hz & elaborazione sensoriale, integrazione, memoria a breve termine \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{attenzione}
+I limiti delle bande sono \emph{una convenzione} e cambiano da autore ad autore (ad esempio la beta è 13--30 nel libro, 18--30 per i ritmi SMR nelle slide del Capitolo~\ref{ch:L06},
+mentre nei lab si usa 13--30 in \file{lab04} e 18--22 in \file{hw1}). Ciò che conta, soprattutto nelle BMI, sono le bande \emph{soggetto-specifiche} (Capitolo~\ref{ch:L09}).
+\end{attenzione}
+
+\section{La legge di potenza dell'EEG}
+\begin{itemize}
+  \item Lo spettro di potenza dell'EEG segue sempre un andamento \textbf{$1/f$}: la potenza decresce con la frequenza (in scala log--log è circa una retta).
+  \item A riposo, sopra il fondo $1/f$, si vede di solito il \textbf{picco alfa} (circa 10 Hz).
+  \item A seconda del compito si può vedere un \textbf{picco beta}, per esempio il \emph{beta rebound} dopo la fine di un movimento.
+  \item La \textbf{gamma} è difficile da estrarre dall'EEG: ha potenza piccolissima per la legge $1/f$, è attenuata dal filtraggio passa-basso del cranio ed è sovrapposta agli artefatti muscolari (EMG $>30$ Hz).
+\end{itemize}
+Conseguenza pratica: per confrontare bande diverse si lavora in \textbf{scala logaritmica} (dB, log-potenza) e si guarda la \emph{variazione relativa} rispetto a una baseline (ERD/ERS).
+
+\section{Il ritmo alfa come oscillazione intrinseca}
+Dal punto di vista dei sistemi di controllo:
+\begin{itemize}
+  \item quando la sorgente di ingresso più forte è spenta (occhi chiusi), il sistema visivo è in \textbf{idle} e i neuroni oscillano insieme alla propria frequenza naturale: alfa ampia;
+  \item quando gli occhi sono aperti, i neuroni vengono \textbf{reclutati in modo sparso} per elaborare l'informazione visiva: si desincronizzano e l'alfa si attenua (\emph{alpha blocking}, effetto Berger).
+\end{itemize}
+Il ritmo $\mu$ fa lo stesso sulle aree sensorimotorie: è ampio a riposo motorio e si attenua quando si muove o si immagina di muovere una parte del corpo.
+
+\section{Come influenzare le oscillazioni EEG}
+Ci sono due modi per indurre modulazioni dell'EEG utilizzabili da una BMI.
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}lX}
+\toprule
+Evocato & stimolazione visiva, uditiva o somatosensoriale; \emph{event-related potentials} (ERP); attività \textbf{phase-locked}.
+Esempi: SSVEP, P300, potenziali d'errore (ErrP). \\
+\midrule
+Spontaneo & l'utente modula \emph{volontariamente} ritmi specifici; attività \textbf{non phase-locked}.
+Esempi: slow cortical potentials (SCP), potenziali d'azione corticali (con impianto), ritmi sensorimotori (immaginazione motoria). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Attività evocata e attività self-paced}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+\textbf{Evocata} & \textbf{Self-paced} \\
+\midrule
+risposta coerente a uno stimolo esterno & nessun istante di inizio comune \\
+segnali \emph{phase-locked} all'onset dello stimolo & reclutamento sparso dei neuroni (all'interno dell'area) \\
+risposta simile tra i trial & risposta diversa tra i trial (non phase-locked) \\
+variazioni possibili per attenzione e fatica & variazioni possibili per attenzione e fatica \\
+\midrule
+\textbf{analisi temporale lineare} (es. forma del potenziale evocato) & \textbf{analisi spettro-temporale non lineare} (es. PSD) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Perché l'analisi è diversa? Se la risposta è \emph{phase-locked}, la \textbf{media} dei trial allineati allo stimolo cancella il rumore (che ha fase casuale)
+e conserva la risposta: la media è lineare. Se invece la modulazione è una variazione di \emph{ampiezza} di un'oscillazione con fase casuale da trial a trial,
+la media del segnale grezzo dà circa zero. Bisogna prima calcolare la \emph{potenza}, un'operazione non lineare (quadrato), e solo dopo fare la media.
+
+\begin{lab}[Lab02 e Lab03 -- la media del segnale grezzo non basta]
+In \file{lab02.m} si estraggono i trial con \texttt{extractTrials} ($[\text{campioni}\times\text{canali}\times\text{trial}]$) e si fa la media per classe
+(\texttt{cueAverage}) del segnale grezzo di C3 (canale 7) per i cue 771 (both feet) e 773 (both hands). In \file{lab03.m} si fa lo stesso su tutte e tre le run concatenate.
+Il commento finale del lab trae la conclusione di questo capitolo: \emph{``Averaging raw EEG removes what is not time-locked: it does not show differences in MI rhythms between
+the two cues''}. Le due medie sono quasi indistinguibili: l'immaginazione motoria è attività self-paced, non phase-locked. Per vederla serve la \textbf{band power}
+(Lab04, Capitolo~\ref{ch:L06}).
+
+\file{lab03.m} mostra anche come \textbf{concatenare più run}: le posizioni degli eventi della run $i$ vanno spostate di \texttt{sum(sizes(1:i-1))} campioni,
+e un vettore \texttt{Rk} indica a quale run appartiene ogni campione. Il filtraggio va poi fatto \emph{run per run} (\texttt{bandpassRuns}),
+per non creare transitori artificiali alla giunzione tra due run, dove il segnale è discontinuo.
+\end{lab}

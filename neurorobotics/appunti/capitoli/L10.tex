@@ -1,0 +1,319 @@
+\chapter{Classificazione nelle BMI}\label{ch:L10}
+
+\begin{riassunto}
+Dimensionalità dei dati dal processing alla decodifica; concetti di classificazione; classificatori lineari e quadratici (LDA/QDA); buone pratiche;
+procedure di training/test e ricalibrazione; K-fold e circolarità; metriche e livello di caso. Nella seconda parte, il tutorial sull'LDA (Elhabian \& Farag, file \file{L10\_2}).
+\end{riassunto}
+
+\section{Dal processing alla decodifica: dimensionalità dei dati}
+\subsection{Calibrazione (offline)}
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+Stadio & Dimensione (esempio della slide) \\
+\midrule
+EEG grezzo $[\text{campioni}\times\text{canali}]$ & $[123040\times16]$ \\
+dopo filtro spaziale & $[123040\times16]$ \\
+PSD $[\text{finestre}\times\text{frequenze}\times\text{canali}]$ & $[3845\times23\times16]$ \\
+feature $[\text{finestre}\times\text{feature}]$ & $[3845\times368]$ \\
+feature selezionate & $[3845\times7]$ \\
+uscita del classificatore $[\text{finestre}\times\text{classi}]$ & $[3845\times2]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Il numero di finestre è circa $N_{campioni}/32$, perché c'è una PSD ogni 32 campioni (frame da 62,5 ms).
+
+\subsection{Online}
+A ogni frame il ring buffer è $[512\times16]$ $\to$ PSD $[23\times16]$ $\to$ $[1\times368]$ $\to$ $[1\times7]$ $\to$ probabilità $[1\times2]$.
+
+\begin{lab}[Dimensioni nel nostro dataset]
+Run offline: $172032+162816+165888 = 500736$ campioni ($[500736\times16]$). In \file{hw2} le PSD sono $[5361/5073/5169\times23\times16]$, quindi 15603 finestre in tutto.
+In \file{lab07}, tenendo solo cue + feedback, restano \textbf{7143 finestre}, quindi $X$ è $[7143\times368]$ e $X_{selected}$ è $[7143\times2]$.
+\end{lab}
+
+\section{Concetti di classificazione: l'esempio del genere}
+Database: età e altezza di alcune persone; obiettivo: classificare il genere. Le colonne sono le \textbf{feature}, le righe le \textbf{osservazioni}.
+\begin{itemize}
+  \item Spazio 1D \textbf{età}: soglia a circa 45 anni, \textbf{separabilità scarsa}: l'età non dice nulla sul genere.
+  \item Spazio 1D \textbf{altezza}: soglia a circa 170 cm, \textbf{separabilità migliore}.
+  \item Spazio 2D età--altezza: si modellano le distribuzioni delle classi (verosimiglianza).
+\end{itemize}
+
+\subsection{Caratteristiche del modello}
+\begin{itemize}
+  \item \textbf{media} delle due classi ($M_1$, $M_2$);
+  \item \textbf{forma} delle distribuzioni (matrice di covarianza $\Sigma$);
+  \item si cerca una proiezione $\vect w$ che \textbf{massimizzi la distanza} tra le medie proiettate e \textbf{minimizzi la varianza} entro le classi, cioè la proiezione con la migliore separabilità:
+\end{itemize}
+\[
+J(\vect w) = \frac{(\tilde\mu_1 - \tilde\mu_2)^2}{\tilde s_1^2 + \tilde s_2^2}\quad\leftarrow\ \frac{\text{distanza}}{\text{varianza}}.
+\]
+È il criterio di Fisher, sviluppato nella Sezione~\ref{sec:lda}.
+
+\section{Classificazione dei dati MI}
+Le feature PSD hanno una distribuzione asimmetrica (la potenza è positiva, con coda a destra). Con il \textbf{logaritmo} diventano circa \textbf{normali}: le ipotesi gaussiane dei classificatori diventano ragionevoli.
+Esempio: due feature PSD (F1 = C3 a 10 Hz; F2 = Cz a 24 Hz) nello spazio 2D.
+
+\subsection{Covarianze uguali: classificatore lineare (LDA)}
+Ipotesi: distribuzioni \textbf{gaussiane} con \textbf{covarianze uguali}. La frontiera di decisione è un \textbf{iperpiano}.
+
+\subsection{Covarianze diverse: classificatore quadratico (QDA)}
+Ipotesi: distribuzioni \textbf{gaussiane} con \textbf{covarianze diverse}. La frontiera è una \textbf{quadrica} (ellisse, parabola, iperbole).
+
+\begin{libro}[\sez{5.1.1} Binary classification: LDA, RDA, QDA]
+Con $P(\vect x\mid c)=\mathcal N(\vect\mu_c,\Sigma_c)$ la regola ottima è confrontare il rapporto di log-verosimiglianza con una soglia:
+\[
+(\vect x-\vect\mu_1)\T\Sigma_1^{-1}(\vect x-\vect\mu_1) - (\vect x-\vect\mu_2)\T\Sigma_2^{-1}(\vect x-\vect\mu_2) \gtrless K .
+\]
+\begin{itemize}
+  \item \textbf{QDA}: covarianze diverse, quindi frontiera quadratica, basata sulla (quadrata) distanza di Mahalanobis $m_c(\vect x)=(\vect x-\vect\mu_c)\T\Sigma_c^{-1}(\vect x-\vect\mu_c)$; $y=\mathrm{sign}(m_1-m_2-K)$.
+  \item \textbf{LDA}: con $\Sigma_1=\Sigma_2=\Sigma$ i termini quadratici si cancellano e resta una regola lineare
+  \[
+  g(\vect x)=\vect w\T\vect x + w_0,\qquad \vect w = \Sigma^{-1}(\vect\mu_1-\vect\mu_2),\qquad w_0 = -\vect w\T\frac{\vect\mu_1+\vect\mu_2}{2}.
+  \]
+  La distanza (con segno) dall'iperpiano si può usare come feedback continuo all'utente. L'LDA è semplice, veloce e funziona bene, ma soffre con dati non gaussiani e outlier.
+  \item \textbf{RDA} (LDA regolarizzata, \emph{shrinkage}): $\Sigma_\lambda = (1-\lambda)\Sigma + \lambda I$, con $\lambda\in(0,1)$. Garantisce l'invertibilità quando i dati sono pochi rispetto alle dimensioni.
+  \item Altri classificatori: perceptron e reti neurali, \textbf{SVM} (massimo margine, soft margin con variabili di slack, kernel RBF), ensemble (bagging/random forest, boosting/AdaBoost),
+  $k$-NN, LVQ/DSLVQ, naïve Bayes (\sez{5.1.1}--\sez{5.1.3}).
+\end{itemize}
+\end{libro}
+
+Il classificatore usato nella BMI di Padova (Cybathlon) è un \textbf{classificatore gaussiano/quadratico} che restituisce le probabilità a posteriori
+\[
+P(c\mid\vect x) = \frac{\pi_c\,\mathcal N(\vect x;\vect\mu_c,\Sigma_c)}{\sum_{c'}\pi_{c'}\,\mathcal N(\vect x;\vect\mu_{c'},\Sigma_{c'})},
+\]
+cioè il flusso di probabilità che entra nel control framework (Capitolo~\ref{ch:L11}).
+
+\section{Buone pratiche}
+\begin{itemize}
+  \item Conoscere la natura dei dati: covarianze uguali o no? (LDA o QDA).
+  \item L'ipotesi di normalità vale, almeno in parte? (log, istogrammi).
+  \item \textbf{La stima delle covarianze è il collo di bottiglia} per costruire un buon modello.
+  \item \textbf{Maledizione della dimensionalità}: i dati sono in genere pochi, e la covarianza piena di $d$ feature ha $d(d+1)/2$ parametri ($d=368$ dà 67896 parametri!).
+  \item Soluzioni: \textbf{limitare il numero di feature} (circa 3--10) e/o usare una \textbf{covarianza diagonale} (si ignorano le correlazioni, come nel naïve Bayes) o la regolarizzazione.
+\end{itemize}
+
+\section{Procedura di classificazione}
+\begin{enumerate}
+  \item dividere il database in \textbf{train set} e \textbf{test set} (es. 70\%/30\%), per esempio dati di calibrazione e dati online. Bisogna tenere conto di \emph{quando} i dati sono stati acquisiti:
+  si divide per run o per sessione, non mescolando campioni dello stesso trial;
+  \item elaborare i dati con \textbf{le stesse procedure};
+  \item identificare le feature più discriminanti \textbf{solo sul train set};
+  \item estrarre quelle feature e costruire il classificatore sul train;
+  \item verificare quanto è buono il classificatore sul train;
+  \item estrarre le stesse feature dal test set e applicare il classificatore;
+  \item verificare quanto è buono sul test (o nell'applicazione online).
+\end{enumerate}
+
+\subsection{Train/test tra sessioni e ricalibrazione}
+\begin{itemize}
+  \item Sessione 1: $N$ run offline (train) $\to$ decoder $\to$ run online (test).
+  \item Se le prestazioni sono buone si continua a usare lo stesso decoder nelle sessioni successive.
+  \item Se no, si ricalibra: si \textbf{ricalcolano media e covarianza} (aggiornamento del decoder con le stesse feature) oppure si costruisce un \textbf{nuovo decoder} (nuove feature).
+  \item Non c'è una regola predefinita: dipende da utente, prestazioni, stabilità delle feature.
+  \item Analisi a posteriori ed esperimento reale sono cose diverse: un decoder valutato offline non garantisce le stesse prestazioni online, dove l'utente reagisce al feedback.
+\end{itemize}
+
+\subsection{K-fold cross-validation}
+\begin{itemize}
+  \item si divide il database in $K$ fold; per ogni fold si ripete la procedura sopra ($K-1$ fold di train, 1 di test) e si fa la media delle accuratezze;
+  \item caso speciale: \textbf{leave-one-out} (ogni fold è un singolo elemento, ad esempio un trial o una run);
+  \item serve a \textbf{evitare problemi di circolarità}.
+\end{itemize}
+\begin{attenzione}[Circolarità, \emph{double dipping} (Kriegeskorte et al., 2009)]
+Se un passo qualsiasi che usa le etichette (selezione delle feature con il Fisher score, CSP, scelta della banda) viene fatto su \emph{tutti} i dati e poi si fa cross-validation solo del classificatore,
+il test set ha già influenzato il modello e l'accuratezza è ottimisticamente distorta, a volte molto sopra il caso anche con dati puramente casuali.
+Tutti i passi supervisionati vanno dentro il ciclo di cross-validation. Con finestre sovrapposte bisogna anche evitare che finestre dello stesso trial finiscano sia in train sia in test.
+\end{attenzione}
+
+\section{Metriche di classificazione}
+\begin{itemize}
+  \item \textbf{Accuratezza sul train set}: dice se il modello è buono (attenzione all'\emph{overfitting});
+  \item \textbf{accuratezza sul test set}: dice se il modello \emph{generalizza}.
+\end{itemize}
+\paragraph{Matrice di confusione} (2 classi):
+\begin{center}
+\begin{tabular}{cc|cc}
+& & \multicolumn{2}{c}{Classe reale} \\
+& & P & N \\
+\hline
+\multirow{2}{*}{Predetta} & P & TP & FP \\
+& N & FN & TN \\
+\end{tabular}
+\qquad
+$\displaystyle ACC = \frac{TP+TN}{TP+TN+FP+FN}$
+\end{center}
+\begin{itemize}
+  \item \textbf{accuratezza per classe} (es. $TP/(TP+FN)$): rivela i decoder sbilanciati verso una classe;
+  \item \textbf{single sample accuracy}: percentuale di \emph{campioni} (finestre) classificati correttamente rispetto all'etichetta;
+  \item \textbf{command (trial) accuracy}: percentuale di \emph{trial} classificati correttamente rispetto al cue, dopo l'accumulo dell'evidenza (Capitolo~\ref{ch:L11}). In genere è molto più alta della precedente;
+  \item calcolo del \textbf{livello di caso}.
+\end{itemize}
+\begin{libro}[\sez{5.1.4} Evaluation of classification performance]
+\begin{itemize}
+  \item \textbf{Curva ROC}: tasso di veri positivi in funzione dei falsi positivi al variare della soglia; la diagonale è il caso.
+  \item \textbf{Kappa di Cohen}: $\kappa = \frac{ACC - ACC_0}{1-ACC_0}$, con $ACC_0$ accuratezza attesa per caso. Vale 0 al caso e 1 nella classificazione perfetta, ed è indipendente dal numero di classi.
+  \item \textbf{Information Transfer Rate} (Wolpaw et al., 2000), in bit per trial, con $N$ classi e accuratezza $P$:
+  \[
+  B = \log_2N + P\log_2P + (1-P)\log_2\frac{1-P}{N-1}.
+  \]
+  Moltiplicando per i trial al minuto si ottengono bit/min. Misura insieme velocità e accuratezza (es.\ $N=2$, $P=0{,}9$: $B\approx0{,}53$ bit/trial).
+  \item \textbf{Cross-validation}: hold-out, K-fold, leave-one-out, ripetuta; spesso si usano tre insiemi: train, validation (per gli iperparametri) e test.
+\end{itemize}
+\end{libro}
+
+\subsection{Livello di caso nelle BMI (Billinger et al., 2013)}
+In un problema a 2 classi il livello di caso teorico è 50\%, \textbf{ma solo con moltissimi dati}. Con dataset piccoli il livello di caso è \textbf{più alto}:
+il numero di trial corretti per caso segue una binomiale $\mathrm{Bin}(n, 1/N)$, e la soglia di significatività è il quantile $(1-\alpha)$ di questa binomiale. Valori dalla figura:
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$n$ trial & soglia ($\alpha=5\%$) & soglia ($\alpha=1\%$) \\
+\midrule
+20 & circa 70\% & circa 75\% \\
+40 & circa 65\% & circa 70\% \\
+100 & circa 59\% & circa 62\% \\
+160 & circa 57\% & circa 60\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Vale per l'accuratezza sui trial e per le metriche basate sulle run. Ad esempio, con 20 trial un'accuratezza del 65\% \emph{non} è significativamente sopra il caso.
+
+\section{Riepilogo (prima parte)}
+\begin{itemize}
+  \item Metodi di classificazione diversi secondo i dati: niente analisi alla cieca.
+  \item Uso di train e test set.
+  \item Procedure di classificazione e ricalibrazione.
+  \item Metriche di classificazione; livello di caso nelle BMI.
+\end{itemize}
+
+\section{Tutorial: Linear Discriminant Analysis}\label{sec:lda}
+\subsection{Obiettivo}
+L'LDA fa \textbf{riduzione di dimensionalità}, come la PCA, ma \textbf{preservando il più possibile l'informazione discriminante tra le classi}.
+
+\subsection{Richiamo: PCA}
+\begin{itemize}
+  \item La PCA riesprime i dati per estrarre l'informazione rilevante riducendo la ridondanza e il rumore.
+  \item \textbf{Non guarda le classi}: il potere discriminante non entra in gioco.
+  \item Dataset $X$ di dimensione $m\times n$ ($m$ feature, $n$ campioni in colonna): si sottrae la media, si calcola $S_x = XX\T$, poi autovalori e autovettori.
+  I nuovi assi sono gli autovettori con gli autovalori più grandi; si proietta su meno dimensioni.
+\end{itemize}
+
+\subsection{LDA: impostazione}
+$C$ classi; la classe $\omega_i$ ha $N_i$ campioni $m$-dimensionali; si impilano in una matrice $X$ (una colonna per campione).
+Si cerca una trasformazione $X\to Y$ che proietti i campioni su un iperpiano di dimensione $C-1$.
+
+\subsection{LDA a due classi}
+Si proietta ogni campione su una retta: $y = \vect w\T\vect x$. Tra tutte le rette si vuole quella che \textbf{massimizza la separabilità} degli scalari proiettati.
+
+\paragraph{Medie.}
+\[
+\vect\mu_i = \frac1{N_i}\sum_{\vect x\in\omega_i}\vect x,\qquad
+\tilde\mu_i = \frac1{N_i}\sum_{y\in\omega_i}y = \vect w\T\vect\mu_i.
+\]
+\paragraph{Primo tentativo:} $J(\vect w) = |\tilde\mu_1-\tilde\mu_2| = |\vect w\T(\vect\mu_1-\vect\mu_2)|$.
+Non va bene perché non considera la varianza entro le classi: l'asse con le medie più lontane non è necessariamente quello con la migliore separabilità.
+
+\paragraph{Soluzione di Fisher.} Si normalizza la differenza delle medie con la \textbf{dispersione} (\emph{scatter}) entro le classi:
+\[
+\tilde s_i^2 = \sum_{y\in\omega_i}(y-\tilde\mu_i)^2,\qquad
+J(\vect w) = \frac{(\tilde\mu_1-\tilde\mu_2)^2}{\tilde s_1^2+\tilde s_2^2}.
+\]
+Si cerca una proiezione in cui i campioni della stessa classe cadono vicini tra loro e le medie proiettate sono il più lontane possibile.
+
+\paragraph{Matrici di scatter.}
+\begin{gather*}
+S_i = \sum_{\vect x\in\omega_i}(\vect x-\vect\mu_i)(\vect x-\vect\mu_i)\T,\\
+S_W = S_1+S_2\ \ (\textit{within-class}),\qquad
+S_B = (\vect\mu_1-\vect\mu_2)(\vect\mu_1-\vect\mu_2)\T\ \ (\textit{between-class}).
+\end{gather*}
+Si verifica che
+\[
+\tilde s_i^2 = \sum_{\vect x\in\omega_i}(\vect w\T\vect x - \vect w\T\vect\mu_i)^2 = \vect w\T S_i\vect w
+\ \Rightarrow\ \tilde s_1^2+\tilde s_2^2 = \vect w\T S_W\vect w,
+\qquad
+(\tilde\mu_1-\tilde\mu_2)^2 = \vect w\T S_B\vect w .
+\]
+$S_B$ è il prodotto esterno di due vettori, quindi ha \textbf{rango al massimo 1}. Il criterio diventa un \textbf{quoziente di Rayleigh generalizzato}:
+\[
+\boxed{\,J(\vect w) = \frac{\vect w\T S_B\vect w}{\vect w\T S_W\vect w}\,}
+\]
+\paragraph{Massimizzazione.}
+\begin{align*}
+\frac{d}{d\vect w}J = 0
+\ &\Rightarrow\ (\vect w\T S_W\vect w)\,2S_B\vect w - (\vect w\T S_B\vect w)\,2S_W\vect w = 0\\
+\ &\Rightarrow\ S_B\vect w - J(\vect w)\,S_W\vect w = 0
+\ \Rightarrow\ S_W^{-1}S_B\vect w = \lambda\vect w,\quad \lambda = J(\vect w).
+\end{align*}
+È un problema agli autovalori generalizzato. Poiché $S_B\vect w = (\vect\mu_1-\vect\mu_2)\big[(\vect\mu_1-\vect\mu_2)\T\vect w\big]$ è sempre parallelo a $\vect\mu_1-\vect\mu_2$, la soluzione è in forma chiusa:
+\[
+\boxed{\,\vect w^* = \argmax_{\vect w}J(\vect w) = S_W^{-1}(\vect\mu_1-\vect\mu_2)\,}
+\]
+Questo è il \textbf{discriminante lineare di Fisher}: non è propriamente un discriminante, ma una \emph{direzione di proiezione}; per classificare serve ancora una soglia sulla proiezione.
+Coincide (a meno di scala) con $\vect w=\Sigma^{-1}(\vect\mu_1-\vect\mu_2)$ dell'LDA probabilistica.
+
+\subsection{Esempio numerico}
+Classe $\omega_1$: $\{(4,2),(2,4),(2,3),(3,6),(4,4)\}$; classe $\omega_2$: $\{(9,10),(6,8),(9,5),(8,7),(10,8)\}$.
+\begin{align*}
+\vect\mu_1 &= (3,\ 3{,}8)\T, & \vect\mu_2 &= (8{,}4,\ 7{,}6)\T,\\
+S_1 &= \begin{pmatrix}1 & -0{,}25\\ -0{,}25 & 2{,}2\end{pmatrix}, &
+S_2 &= \begin{pmatrix}2{,}3 & -0{,}05\\ -0{,}05 & 3{,}3\end{pmatrix},\\
+S_W &= \begin{pmatrix}3{,}3 & -0{,}3\\ -0{,}3 & 5{,}5\end{pmatrix}, &
+S_B &= \begin{pmatrix}-5{,}4\\-3{,}8\end{pmatrix}\begin{pmatrix}-5{,}4 & -3{,}8\end{pmatrix} = \begin{pmatrix}29{,}16 & 20{,}52\\ 20{,}52 & 14{,}44\end{pmatrix}.
+\end{align*}
+\begin{attenzione}[normalizzazione delle covarianze]
+Nella slide $S_1$ e $S_2$ sono \emph{covarianze campionarie}, cioè divise per $N_i-1=4$, non le scatter matrix ``pure'' (somme). Il fattore di scala non cambia la direzione di $\vect w^*$.
+\end{attenzione}
+\[
+S_W^{-1}S_B = \begin{pmatrix}0{,}3045 & 0{,}0166\\0{,}0166 & 0{,}1827\end{pmatrix}\begin{pmatrix}29{,}16 & 20{,}52\\20{,}52&14{,}44\end{pmatrix}
+=\begin{pmatrix}9{,}2213 & 6{,}489\\4{,}2339 & 2{,}9794\end{pmatrix},
+\]
+\begin{align*}
+|S_W^{-1}S_B-\lambda I| &= (9{,}2213-\lambda)(2{,}9794-\lambda) - 6{,}489\cdot4{,}2339\\
+&= \lambda^2 - 12{,}2007\lambda = 0
+\ \Rightarrow\ \lambda_1=0,\ \lambda_2 = 12{,}2007.
+\end{align*}
+Un autovalore è nullo perché $S_B$ ha rango 1. Gli autovettori sono $\vect w_1 = (-0{,}5755,\ 0{,}8178)\T$ per $\lambda_1=0$ e $\vect w_2 = (0{,}9088,\ 0{,}4173)\T = \vect w^*$ per $\lambda_2$.
+La proiezione ottima è quella con $\lambda = J(\vect w)$ \textbf{massimo}. Direttamente:
+\[
+\vect w^* = S_W^{-1}(\vect\mu_1-\vect\mu_2) = \begin{pmatrix}0{,}3045 & 0{,}0166\\0{,}0166 & 0{,}1827\end{pmatrix}\begin{pmatrix}-5{,}4\\-3{,}8\end{pmatrix}
+\propto \begin{pmatrix}0{,}9088\\0{,}4173\end{pmatrix}.
+\]
+Proiettando sull'autovettore con $\lambda\approx0$ le due classi si sovrappongono; su $\vect w^*$ sono ben separate.
+
+\subsection{LDA a \texorpdfstring{$C$}{C} classi}
+Si cercano $C-1$ proiezioni $y_i = \vect w_i\T\vect x$, raccolte in $W = [\vect w_1|\dots|\vect w_{C-1}]$ ($m\times(C-1)$): $\vect y = W\T\vect x$, e per tutti i campioni $Y = W\T X$.
+\[
+S_W = \sum_{i=1}^{C}S_i,\qquad S_B = \sum_{i=1}^{C}N_i(\vect\mu_i-\vect\mu)(\vect\mu_i-\vect\mu)\T,\qquad \vect\mu = \frac1N\sum_{\forall\vect x}\vect x = \frac1N\sum_i N_i\vect\mu_i .
+\]
+Per i campioni proiettati vale ancora $\tilde S_W = W\T S_WW$ e $\tilde S_B = W\T S_BW$. Poiché la proiezione non è più scalare, si usa il \textbf{determinante}:
+\[
+J(W) = \frac{|\tilde S_B|}{|\tilde S_W|} = \frac{|W\T S_BW|}{|W\T S_WW|}.
+\]
+La $W^*$ ottima ha come colonne gli autovettori dei $C-1$ autovalori più grandi di
+\[
+S_W^{-1}S_B\,\vect w_i = \lambda_i\vect w_i,\qquad \lambda_i = J(\vect w_i),\ i=1,\dots,C-1.
+\]
+$S_B$ ha rango al più $C-1$ (somma di $C$ matrici di rango 1 vincolate dalla media globale), quindi ci sono al più $C-1$ autovalori non nulli.
+
+\paragraph{Esempio a 3 classi.} Dati 2D generati con medie $\vect\mu=(5,5)$, $\vect\mu_1=\vect\mu+(-3,7)$, $\vect\mu_2=\vect\mu+(-2{,}5,-3{,}5)$, $\vect\mu_3=\vect\mu+(7,5)$ e covarianze con correlazione negativa, nulla e positiva
+(500 campioni per classe: uniformi $\to$ Box--Muller $\to$ normali $\to$ trasformazione con autovalori e autovettori della covarianza desiderata). I due autovalori sono 4508,2 e 1878,9:
+la proiezione con l'autovalore maggiore separa meglio le classi.
+
+\subsection{PCA contro LDA}
+La PCA sceglie la direzione di massima varianza \emph{totale}, che può mescolare le classi; l'LDA quella di massima separazione \emph{tra} le classi.
+
+\subsection{Limiti dell'LDA}
+\begin{itemize}
+  \item produce al più $C-1$ proiezioni: se servono più feature bisogna usare altri metodi;
+  \item è \textbf{parametrica}: assume verosimiglianze gaussiane unimodali. Con distribuzioni molto non gaussiane (es. multimodali) non preserva la struttura necessaria;
+  \item \textbf{fallisce quando l'informazione discriminante non è nella media ma nella varianza} dei dati. In quel caso serve la QDA, o feature di potenza/varianza come quelle del CSP.
+\end{itemize}
+
+\begin{lab}[Verso la classificazione nei lab]
+\file{lab07} salva in \file{Lab07\_features.mat} la matrice \texttt{X\_selected} $[7143\times2]$ (log-PSD di Cz a 24 e 22 Hz), le etichette \texttt{Ck} (773/771), \texttt{Tk} (trial) e \texttt{Rk} (run):
+è l'ingresso di un classificatore LDA/QDA (in MATLAB \texttt{fitcdiscr(X, Ck, 'DiscrimType', 'linear'|'quadratic')}).
+I vettori \texttt{Tk} e \texttt{Rk} servono proprio a fare split corretti: ad esempio \emph{leave-one-run-out}, addestrando sulle run 1--2 e testando sulla 3, rifacendo anche la selezione delle feature con il Fisher score solo sul train.
+Le due feature scelte (Cz 22 e 24 Hz) sono fortemente correlate: una covarianza piena (LDA/QDA) ne tiene conto, mentre una diagonale no.
+\end{lab}

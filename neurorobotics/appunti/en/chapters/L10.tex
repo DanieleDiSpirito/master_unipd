@@ -1,0 +1,319 @@
+\chapter{Classification in BMIs}\label{ch:L10}
+
+\begin{riassunto}
+Data dimensionality from processing to decoding; classification concepts; linear and quadratic classifiers (LDA/QDA); good practices;
+training/test procedures and recalibration; K-fold and circularity; metrics and chance level. In the second part, the LDA tutorial (Elhabian \& Farag, file \file{L10\_2}).
+\end{riassunto}
+
+\section{From processing to decoding: data dimensionality}
+\subsection{Calibration (offline)}
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+Stage & Size (slide example) \\
+\midrule
+raw EEG $[\text{samples}\times\text{channels}]$ & $[123040\times16]$ \\
+after spatial filter & $[123040\times16]$ \\
+PSD $[\text{windows}\times\text{frequencies}\times\text{channels}]$ & $[3845\times23\times16]$ \\
+features $[\text{windows}\times\text{features}]$ & $[3845\times368]$ \\
+selected features & $[3845\times7]$ \\
+classifier output $[\text{windows}\times\text{classes}]$ & $[3845\times2]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The number of windows is about $N_{samples}/32$, because there is one PSD every 32 samples (62.5 ms frame).
+
+\subsection{Online}
+At each frame the ring buffer is $[512\times16]$ $\to$ PSD $[23\times16]$ $\to$ $[1\times368]$ $\to$ $[1\times7]$ $\to$ probabilities $[1\times2]$.
+
+\begin{lab}[Sizes in our dataset]
+Offline runs: $172032+162816+165888 = 500736$ samples ($[500736\times16]$). In \file{hw2} the PSDs are $[5361/5073/5169\times23\times16]$, i.e.\ 15603 windows in total.
+In \file{lab07}, keeping only cue + feedback, \textbf{7143 windows} remain, so $X$ is $[7143\times368]$ and $X_{selected}$ is $[7143\times2]$.
+\end{lab}
+
+\section{Classification concepts: the gender example}
+Database: age and height of some people; goal: classify gender. Columns are the \textbf{features}, rows the \textbf{observations}.
+\begin{itemize}
+  \item 1D \textbf{age} space: threshold at about 45 years, \textbf{poor separability}: age says nothing about gender.
+  \item 1D \textbf{height} space: threshold at about 170 cm, \textbf{better separability}.
+  \item 2D age--height space: the class distributions are modelled (likelihood).
+\end{itemize}
+
+\subsection{Model characteristics}
+\begin{itemize}
+  \item \textbf{mean} of the two classes ($M_1$, $M_2$);
+  \item \textbf{shape} of the distributions (covariance matrix $\Sigma$);
+  \item a projection $\vect w$ is sought that \textbf{maximizes the distance} between the projected means and \textbf{minimizes the variance} within the classes, i.e.\ the projection with the best separability:
+\end{itemize}
+\[
+J(\vect w) = \frac{(\tilde\mu_1 - \tilde\mu_2)^2}{\tilde s_1^2 + \tilde s_2^2}\quad\leftarrow\ \frac{\text{distance}}{\text{variance}}.
+\]
+This is Fisher's criterion, developed in Section~\ref{sec:lda}.
+
+\section{Classifying MI data}
+PSD features have a skewed distribution (power is positive, with a right tail). With the \textbf{logarithm} they become approximately \textbf{normal}: the Gaussian assumptions of the classifiers become reasonable.
+Example: two PSD features (F1 = C3 at 10 Hz; F2 = Cz at 24 Hz) in the 2D space.
+
+\subsection{Equal covariances: linear classifier (LDA)}
+Assumption: \textbf{Gaussian} distributions with \textbf{equal covariances}. The decision boundary is a \textbf{hyperplane}.
+
+\subsection{Different covariances: quadratic classifier (QDA)}
+Assumption: \textbf{Gaussian} distributions with \textbf{different covariances}. The boundary is a \textbf{quadric} (ellipse, parabola, hyperbola).
+
+\begin{libro}[\sez{5.1.1} Binary classification: LDA, RDA, QDA]
+With $P(\vect x\mid c)=\mathcal N(\vect\mu_c,\Sigma_c)$ the optimal rule is to compare the log-likelihood ratio with a threshold:
+\[
+(\vect x-\vect\mu_1)\T\Sigma_1^{-1}(\vect x-\vect\mu_1) - (\vect x-\vect\mu_2)\T\Sigma_2^{-1}(\vect x-\vect\mu_2) \gtrless K .
+\]
+\begin{itemize}
+  \item \textbf{QDA}: different covariances, hence a quadratic boundary, based on the (squared) Mahalanobis distance $m_c(\vect x)=(\vect x-\vect\mu_c)\T\Sigma_c^{-1}(\vect x-\vect\mu_c)$; $y=\mathrm{sign}(m_1-m_2-K)$.
+  \item \textbf{LDA}: with $\Sigma_1=\Sigma_2=\Sigma$ the quadratic terms cancel and a linear rule remains
+  \[
+  g(\vect x)=\vect w\T\vect x + w_0,\qquad \vect w = \Sigma^{-1}(\vect\mu_1-\vect\mu_2),\qquad w_0 = -\vect w\T\frac{\vect\mu_1+\vect\mu_2}{2}.
+  \]
+  The (signed) distance from the hyperplane can be used as continuous feedback to the user. LDA is simple, fast and works well, but it suffers with non-Gaussian data and outliers.
+  \item \textbf{RDA} (regularized LDA, \emph{shrinkage}): $\Sigma_\lambda = (1-\lambda)\Sigma + \lambda I$, with $\lambda\in(0,1)$. It guarantees invertibility when data are few relative to the dimensions.
+  \item Other classifiers: perceptron and neural networks, \textbf{SVM} (maximum margin, soft margin with slack variables, RBF kernel), ensembles (bagging/random forest, boosting/AdaBoost),
+  $k$-NN, LVQ/DSLVQ, naïve Bayes (\sez{5.1.1}--\sez{5.1.3}).
+\end{itemize}
+\end{libro}
+
+The classifier used in the Padova BMI (Cybathlon) is a \textbf{Gaussian/quadratic classifier} that returns the posterior probabilities
+\[
+P(c\mid\vect x) = \frac{\pi_c\,\mathcal N(\vect x;\vect\mu_c,\Sigma_c)}{\sum_{c'}\pi_{c'}\,\mathcal N(\vect x;\vect\mu_{c'},\Sigma_{c'})},
+\]
+i.e.\ the probability stream that enters the control framework (Chapter~\ref{ch:L11}).
+
+\section{Good practices}
+\begin{itemize}
+  \item Know the nature of the data: equal covariances or not? (LDA or QDA).
+  \item Does the normality assumption hold, at least partly? (log, histograms).
+  \item \textbf{Covariance estimation is the bottleneck} for building a good model.
+  \item \textbf{Curse of dimensionality}: data are usually few, and the full covariance of $d$ features has $d(d+1)/2$ parameters ($d=368$ gives 67896 parameters!).
+  \item Solutions: \textbf{limit the number of features} (about 3--10) and/or use a \textbf{diagonal covariance} (correlations are ignored, as in naïve Bayes) or regularization.
+\end{itemize}
+
+\section{Classification procedure}
+\begin{enumerate}
+  \item split the database into a \textbf{train set} and a \textbf{test set} (e.g.\ 70\%/30\%), for example calibration data and online data. One must take into account \emph{when} the data were acquired:
+  split by run or session, without mixing samples from the same trial;
+  \item process the data with \textbf{the same procedures};
+  \item identify the most discriminative features \textbf{on the train set only};
+  \item extract those features and build the classifier on the train set;
+  \item check how good the classifier is on the train set;
+  \item extract the same features from the test set and apply the classifier;
+  \item check how good it is on the test set (or in the online application).
+\end{enumerate}
+
+\subsection{Train/test across sessions and recalibration}
+\begin{itemize}
+  \item Session 1: $N$ offline runs (train) $\to$ decoder $\to$ online runs (test).
+  \item If performance is good, the same decoder keeps being used in the following sessions.
+  \item If not, recalibrate: \textbf{recompute mean and covariance} (updating the decoder with the same features) or build a \textbf{new decoder} (new features).
+  \item There is no predefined rule: it depends on the user, performance, feature stability.
+  \item A-posteriori analysis and a real experiment are different things: a decoder evaluated offline does not guarantee the same performance online, where the user reacts to the feedback.
+\end{itemize}
+
+\subsection{K-fold cross-validation}
+\begin{itemize}
+  \item the database is split into $K$ folds; for each fold the procedure above is repeated ($K-1$ training folds, 1 test fold) and the accuracies are averaged;
+  \item special case: \textbf{leave-one-out} (each fold is a single element, for example a trial or a run);
+  \item it serves to \textbf{avoid circularity problems}.
+\end{itemize}
+\begin{attenzione}[Circularity, \emph{double dipping} (Kriegeskorte et al., 2009)]
+If any step that uses the labels (feature selection with the Fisher score, CSP, band choice) is done on \emph{all} data and only the classifier is then cross-validated,
+the test set has already influenced the model and the accuracy is optimistically biased, sometimes far above chance even with purely random data.
+All supervised steps must go inside the cross-validation loop. With overlapping windows one must also avoid windows of the same trial ending up in both train and test.
+\end{attenzione}
+
+\section{Classification metrics}
+\begin{itemize}
+  \item \textbf{Train set accuracy}: tells whether the model is good (beware of \emph{overfitting});
+  \item \textbf{test set accuracy}: tells whether the model \emph{generalizes}.
+\end{itemize}
+\paragraph{Confusion matrix} (2 classes):
+\begin{center}
+\begin{tabular}{cc|cc}
+& & \multicolumn{2}{c}{True class} \\
+& & P & N \\
+\hline
+\multirow{2}{*}{Predicted} & P & TP & FP \\
+& N & FN & TN \\
+\end{tabular}
+\qquad
+$\displaystyle ACC = \frac{TP+TN}{TP+TN+FP+FN}$
+\end{center}
+\begin{itemize}
+  \item \textbf{per-class accuracy} (e.g.\ $TP/(TP+FN)$): reveals decoders biased towards one class;
+  \item \textbf{single sample accuracy}: percentage of \emph{samples} (windows) correctly classified with respect to the label;
+  \item \textbf{command (trial) accuracy}: percentage of \emph{trials} correctly classified with respect to the cue, after evidence accumulation (Chapter~\ref{ch:L11}). It is usually much higher than the previous one;
+  \item computation of the \textbf{chance level}.
+\end{itemize}
+\begin{libro}[\sez{5.1.4} Evaluation of classification performance]
+\begin{itemize}
+  \item \textbf{ROC curve}: true positive rate as a function of the false positive rate as the threshold varies; the diagonal is chance.
+  \item \textbf{Cohen's kappa}: $\kappa = \frac{ACC - ACC_0}{1-ACC_0}$, with $ACC_0$ the accuracy expected by chance. It is 0 at chance and 1 for perfect classification, and is independent of the number of classes.
+  \item \textbf{Information Transfer Rate} (Wolpaw et al., 2000), in bits per trial, with $N$ classes and accuracy $P$:
+  \[
+  B = \log_2N + P\log_2P + (1-P)\log_2\frac{1-P}{N-1}.
+  \]
+  Multiplying by trials per minute gives bit/min. It measures speed and accuracy together (e.g.\ $N=2$, $P=0.9$: $B\approx0.53$ bit/trial).
+  \item \textbf{Cross-validation}: hold-out, K-fold, leave-one-out, repeated; three sets are often used: train, validation (for hyperparameters) and test.
+\end{itemize}
+\end{libro}
+
+\subsection{Chance level in BMIs (Billinger et al., 2013)}
+In a 2-class problem the theoretical chance level is 50\%, \textbf{but only with a very large amount of data}. With small datasets the chance level is \textbf{higher}:
+the number of trials correct by chance follows a binomial $\mathrm{Bin}(n, 1/N)$, and the significance threshold is the $(1-\alpha)$ quantile of this binomial. Values from the figure:
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$n$ trials & threshold ($\alpha=5\%$) & threshold ($\alpha=1\%$) \\
+\midrule
+20 & about 70\% & about 75\% \\
+40 & about 65\% & about 70\% \\
+100 & about 59\% & about 62\% \\
+160 & about 57\% & about 60\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+This holds for trial accuracy and for run-based metrics. For example, with 20 trials an accuracy of 65\% is \emph{not} significantly above chance.
+
+\section{Summary (first part)}
+\begin{itemize}
+  \item Different classification methods depending on the data: no blind analyses.
+  \item Use of train and test sets.
+  \item Classification and recalibration procedures.
+  \item Classification metrics; chance level in BMIs.
+\end{itemize}
+
+\section{Tutorial: Linear Discriminant Analysis}\label{sec:lda}
+\subsection{Goal}
+LDA performs \textbf{dimensionality reduction}, like PCA, but \textbf{preserving as much of the class-discriminatory information as possible}.
+
+\subsection{Reminder: PCA}
+\begin{itemize}
+  \item PCA re-expresses the data to extract the relevant information while reducing redundancy and noise.
+  \item \textbf{It ignores the classes}: discriminative power plays no role.
+  \item Dataset $X$ of size $m\times n$ ($m$ features, $n$ samples as columns): subtract the mean, compute $S_x = XX\T$, then eigenvalues and eigenvectors.
+  The new axes are the eigenvectors with the largest eigenvalues; data are projected onto fewer dimensions.
+\end{itemize}
+
+\subsection{LDA: setting}
+$C$ classes; class $\omega_i$ has $N_i$ $m$-dimensional samples; they are stacked into a matrix $X$ (one column per sample).
+A transformation $X\to Y$ is sought that projects the samples onto a hyperplane of dimension $C-1$.
+
+\subsection{Two-class LDA}
+Each sample is projected onto a line: $y = \vect w\T\vect x$. Among all lines we want the one that \textbf{maximizes the separability} of the projected scalars.
+
+\paragraph{Means.}
+\[
+\vect\mu_i = \frac1{N_i}\sum_{\vect x\in\omega_i}\vect x,\qquad
+\tilde\mu_i = \frac1{N_i}\sum_{y\in\omega_i}y = \vect w\T\vect\mu_i.
+\]
+\paragraph{First attempt:} $J(\vect w) = |\tilde\mu_1-\tilde\mu_2| = |\vect w\T(\vect\mu_1-\vect\mu_2)|$.
+It does not work because it ignores the within-class variance: the axis with the most distant means is not necessarily the one with the best separability.
+
+\paragraph{Fisher's solution.} The difference of the means is normalized by the within-class \textbf{scatter}:
+\[
+\tilde s_i^2 = \sum_{y\in\omega_i}(y-\tilde\mu_i)^2,\qquad
+J(\vect w) = \frac{(\tilde\mu_1-\tilde\mu_2)^2}{\tilde s_1^2+\tilde s_2^2}.
+\]
+We look for a projection in which samples of the same class fall close together and the projected means are as far apart as possible.
+
+\paragraph{Scatter matrices.}
+\begin{gather*}
+S_i = \sum_{\vect x\in\omega_i}(\vect x-\vect\mu_i)(\vect x-\vect\mu_i)\T,\\
+S_W = S_1+S_2\ \ (\textit{within-class}),\qquad
+S_B = (\vect\mu_1-\vect\mu_2)(\vect\mu_1-\vect\mu_2)\T\ \ (\textit{between-class}).
+\end{gather*}
+One verifies that
+\[
+\tilde s_i^2 = \sum_{\vect x\in\omega_i}(\vect w\T\vect x - \vect w\T\vect\mu_i)^2 = \vect w\T S_i\vect w
+\ \Rightarrow\ \tilde s_1^2+\tilde s_2^2 = \vect w\T S_W\vect w,
+\qquad
+(\tilde\mu_1-\tilde\mu_2)^2 = \vect w\T S_B\vect w .
+\]
+$S_B$ is the outer product of two vectors, so it has \textbf{rank at most 1}. The criterion becomes a \textbf{generalized Rayleigh quotient}:
+\[
+\boxed{\,J(\vect w) = \frac{\vect w\T S_B\vect w}{\vect w\T S_W\vect w}\,}
+\]
+\paragraph{Maximization.}
+\begin{align*}
+\frac{d}{d\vect w}J = 0
+\ &\Rightarrow\ (\vect w\T S_W\vect w)\,2S_B\vect w - (\vect w\T S_B\vect w)\,2S_W\vect w = 0\\
+\ &\Rightarrow\ S_B\vect w - J(\vect w)\,S_W\vect w = 0
+\ \Rightarrow\ S_W^{-1}S_B\vect w = \lambda\vect w,\quad \lambda = J(\vect w).
+\end{align*}
+It is a generalized eigenvalue problem. Since $S_B\vect w = (\vect\mu_1-\vect\mu_2)\big[(\vect\mu_1-\vect\mu_2)\T\vect w\big]$ is always parallel to $\vect\mu_1-\vect\mu_2$, the solution has closed form:
+\[
+\boxed{\,\vect w^* = \argmax_{\vect w}J(\vect w) = S_W^{-1}(\vect\mu_1-\vect\mu_2)\,}
+\]
+This is \textbf{Fisher's linear discriminant}: strictly speaking it is not a discriminant but a \emph{projection direction}; a threshold on the projection is still needed to classify.
+It coincides (up to scale) with $\vect w=\Sigma^{-1}(\vect\mu_1-\vect\mu_2)$ of probabilistic LDA.
+
+\subsection{Numerical example}
+Class $\omega_1$: $\{(4,2),(2,4),(2,3),(3,6),(4,4)\}$; class $\omega_2$: $\{(9,10),(6,8),(9,5),(8,7),(10,8)\}$.
+\begin{align*}
+\vect\mu_1 &= (3,\ 3.8)\T, & \vect\mu_2 &= (8.4,\ 7.6)\T,\\
+S_1 &= \begin{pmatrix}1 & -0.25\\ -0.25 & 2.2\end{pmatrix}, &
+S_2 &= \begin{pmatrix}2.3 & -0.05\\ -0.05 & 3.3\end{pmatrix},\\
+S_W &= \begin{pmatrix}3.3 & -0.3\\ -0.3 & 5.5\end{pmatrix}, &
+S_B &= \begin{pmatrix}-5.4\\-3.8\end{pmatrix}\begin{pmatrix}-5.4 & -3.8\end{pmatrix} = \begin{pmatrix}29.16 & 20.52\\ 20.52 & 14.44\end{pmatrix}.
+\end{align*}
+\begin{attenzione}[normalization of the covariances]
+In the slide $S_1$ and $S_2$ are \emph{sample covariances}, i.e.\ divided by $N_i-1=4$, not the ``pure'' scatter matrices (sums). The scale factor does not change the direction of $\vect w^*$.
+\end{attenzione}
+\[
+S_W^{-1}S_B = \begin{pmatrix}0.3045 & 0.0166\\0.0166 & 0.1827\end{pmatrix}\begin{pmatrix}29.16 & 20.52\\20.52&14.44\end{pmatrix}
+=\begin{pmatrix}9.2213 & 6.489\\4.2339 & 2.9794\end{pmatrix},
+\]
+\begin{align*}
+|S_W^{-1}S_B-\lambda I| &= (9.2213-\lambda)(2.9794-\lambda) - 6.489\cdot4.2339\\
+&= \lambda^2 - 12.2007\lambda = 0
+\ \Rightarrow\ \lambda_1=0,\ \lambda_2 = 12.2007.
+\end{align*}
+One eigenvalue is zero because $S_B$ has rank 1. The eigenvectors are $\vect w_1 = (-0.5755,\ 0.8178)\T$ for $\lambda_1=0$ and $\vect w_2 = (0.9088,\ 0.4173)\T = \vect w^*$ for $\lambda_2$.
+The optimal projection is the one with \textbf{maximum} $\lambda = J(\vect w)$. Directly:
+\[
+\vect w^* = S_W^{-1}(\vect\mu_1-\vect\mu_2) = \begin{pmatrix}0.3045 & 0.0166\\0.0166 & 0.1827\end{pmatrix}\begin{pmatrix}-5.4\\-3.8\end{pmatrix}
+\propto \begin{pmatrix}0.9088\\0.4173\end{pmatrix}.
+\]
+Projecting onto the eigenvector with $\lambda\approx0$ the two classes overlap; on $\vect w^*$ they are well separated.
+
+\subsection{\texorpdfstring{$C$}{C}-class LDA}
+$C-1$ projections $y_i = \vect w_i\T\vect x$ are sought, collected in $W = [\vect w_1|\dots|\vect w_{C-1}]$ ($m\times(C-1)$): $\vect y = W\T\vect x$, and for all samples $Y = W\T X$.
+\[
+S_W = \sum_{i=1}^{C}S_i,\qquad S_B = \sum_{i=1}^{C}N_i(\vect\mu_i-\vect\mu)(\vect\mu_i-\vect\mu)\T,\qquad \vect\mu = \frac1N\sum_{\forall\vect x}\vect x = \frac1N\sum_i N_i\vect\mu_i .
+\]
+For the projected samples it still holds that $\tilde S_W = W\T S_WW$ and $\tilde S_B = W\T S_BW$. Since the projection is no longer scalar, the \textbf{determinant} is used:
+\[
+J(W) = \frac{|\tilde S_B|}{|\tilde S_W|} = \frac{|W\T S_BW|}{|W\T S_WW|}.
+\]
+The optimal $W^*$ has as columns the eigenvectors of the $C-1$ largest eigenvalues of
+\[
+S_W^{-1}S_B\,\vect w_i = \lambda_i\vect w_i,\qquad \lambda_i = J(\vect w_i),\ i=1,\dots,C-1.
+\]
+$S_B$ has rank at most $C-1$ (sum of $C$ rank-1 matrices constrained by the global mean), so there are at most $C-1$ non-zero eigenvalues.
+
+\paragraph{Three-class example.} 2D data generated with means $\vect\mu=(5,5)$, $\vect\mu_1=\vect\mu+(-3,7)$, $\vect\mu_2=\vect\mu+(-2.5,-3.5)$, $\vect\mu_3=\vect\mu+(7,5)$ and covariances with negative, zero and positive correlation
+(500 samples per class: uniform $\to$ Box--Muller $\to$ normal $\to$ transformation with the eigenvalues and eigenvectors of the desired covariance). The two eigenvalues are 4508.2 and 1878.9:
+the projection with the larger eigenvalue separates the classes better.
+
+\subsection{PCA versus LDA}
+PCA chooses the direction of maximum \emph{total} variance, which may mix the classes; LDA the one of maximum separation \emph{between} classes.
+
+\subsection{Limitations of LDA}
+\begin{itemize}
+  \item it produces at most $C-1$ projections: if more features are needed, other methods must be used;
+  \item it is \textbf{parametric}: it assumes unimodal Gaussian likelihoods. With strongly non-Gaussian distributions (e.g.\ multimodal) it does not preserve the needed structure;
+  \item \textbf{it fails when the discriminatory information is not in the mean but in the variance} of the data. In that case QDA is needed, or power/variance features such as those of CSP.
+\end{itemize}
+
+\begin{lab}[Towards classification in the labs]
+\file{lab07} saves into \file{Lab07\_features.mat} the matrix \texttt{X\_selected} $[7143\times2]$ (log-PSD of Cz at 24 and 22 Hz), the labels \texttt{Ck} (773/771), \texttt{Tk} (trial) and \texttt{Rk} (run):
+it is the input of an LDA/QDA classifier (in MATLAB \texttt{fitcdiscr(X, Ck, 'DiscrimType', 'linear'|'quadratic')}).
+The vectors \texttt{Tk} and \texttt{Rk} are exactly what is needed for correct splits: for example \emph{leave-one-run-out}, training on runs 1--2 and testing on run 3, redoing the Fisher-score feature selection on the training set only.
+The two chosen features (Cz 22 and 24 Hz) are strongly correlated: a full covariance (LDA/QDA) accounts for this, while a diagonal one does not.
+\end{lab}

@@ -1,0 +1,201 @@
+\chapter{From neurons to EEG}\label{ch:L03}
+
+\begin{riassunto}
+Brain organization; where the EEG signal comes from (pyramidal cells, postsynaptic potentials, synchrony); characteristics of EEG as a time series;
+frequency bands and the $1/f$ power law; the alpha rhythm as an ``idling'' oscillation; evoked and self-paced activity.
+\end{riassunto}
+
+With this lecture we move from the invasive acquisition block to the non-invasive one: the rest of the course is about EEG.
+
+\section{Brain organization}
+Two main sulci divide the cortex: the \textbf{central sulcus} (Rolandic), which separates the frontal and parietal lobes, and the \textbf{lateral sulcus} (Sylvian),
+which separates the temporal lobe. Below lie the cerebellum, the medulla oblongata and the spinal cord.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Lobe & Main functions \\
+\midrule
+Frontal & decision making, \textbf{motor planning}; contains the primary motor cortex (in front of the central sulcus) \\
+Parietal & spatial processing, problem solving, attention, sensory integration; contains the primary somatosensory cortex (behind the central sulcus) \\
+Occipital & visual processing \\
+Temporal & memory, language, hearing \\
+Cerebellum & movement coordination \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{libro}[\sez{2.7} Brain organization, anatomy, and function]
+The nervous system is divided into central (brain and spinal cord) and peripheral (somatic and autonomic). The spinal cord carries descending motor commands
+and ascending sensory feedback and handles reflexes. The brainstem (medulla, pons, midbrain) regulates basic functions: breathing, muscle tone, sleep.
+The thalamus is the ``relay station'' to the cortex for all sensory information except smell. The basal ganglia take part in motor control and action selection
+(they are the target of DBS, Chapter~\ref{ch:L01}).
+The \textbf{neocortex} is about 3 mm thick, has \textbf{six layers}, about 30 billion neurons and about $10^4$ synapses per neuron.
+The most common neuron type is the \textbf{pyramidal cell}, organized in \emph{columns perpendicular to the cortical surface}.
+Inputs to an area arrive in the middle layers and outputs leave from the upper and lower layers.
+Motor areas (Brodmann numbering): \textbf{primary motor M1 (area 4)}, \textbf{premotor and supplementary motor (area 6)}; sensory areas:
+\textbf{somatosensory (areas 3,1,2)}, visual (17,18,19), auditory (41,42); association areas: prefrontal, posterior parietal (5,7), inferotemporal.
+\end{libro}
+
+\section{The source of the EEG signal}
+\subsection{The layers of the neocortex}
+The neocortex has six layers, but their relative thickness changes from area to area: in the primary motor cortex layer V (output, large pyramidal cells) is very developed;
+in the primary visual cortex it is layer IV (input from the thalamus) that is very thick. The same scheme is ``tuned'' differently depending on the function.
+
+\subsection{Propagation of the action potential}
+The action potential travels along the axon; in myelinated fibres it jumps from one node of Ranvier to the next (saltatory conduction), much faster.
+But \textbf{action potentials are not what generates the EEG}:
+\begin{itemize}
+  \item they last about 1 ms and have a quadrupole configuration, whose field decays quickly with distance;
+  \item within a population they are not synchronous to the millisecond, so they cancel each other out.
+\end{itemize}
+
+\subsection{Pyramidal cells}
+The EEG arises mainly from \textbf{postsynaptic potentials} (EPSPs/IPSPs) on the apical dendrites of \textbf{pyramidal cells}, which have three biophysical advantages:
+\begin{itemize}
+  \item \textbf{similar radial orientation}: apical dendrites are parallel to each other and perpendicular to the cortical surface, so the dipoles of nearby neurons \emph{add up} instead of cancelling;
+  \item \textbf{synchronous firing}: many neurons receive the same input at the same time;
+  \item \textbf{long duration of the potentials}: postsynaptic potentials last tens of ms, so they overlap in time even if not perfectly synchronous.
+\end{itemize}
+A synaptic current entering the apical dendrite creates a \emph{dipole} (current sink at the surface, source in depth, or vice versa).
+Each dipole is tiny; the EEG sees the \emph{sum} of millions of aligned, synchronous dipoles.
+
+\begin{libro}[\sez{3.1.2}]
+The EEG reflects the sum of the postsynaptic potentials of many thousands of neurons oriented \emph{radially} with respect to the scalp.
+\emph{Tangential} currents are not seen, and neither are deep sources, because the field falls off with the square of the distance.
+This is why the EEG mainly captures the cortex, whose columnar arrangement and proximity to the skull favour recording.
+\end{libro}
+
+\section{From a population of neurons to the EEG}
+The EEG is the result of a \textbf{population of neurons}. The signal amplitude depends mainly on \emph{synchrony}, not on the number of active neurons:
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+\textbf{Increase of EEG amplitude} & \textbf{Decrease of EEG amplitude} \\
+\midrule
+The neurons of a region respond \emph{together}, for example to an external stimulus or at rest, when they oscillate in phase &
+Only part of the neurons is recruited, each with its own specific activity, so the phases are not aligned \\
+\bottomrule
+\end{tabularx}
+\end{center}
+This is the apparent paradox on which ERD and ERS are based (Chapter~\ref{ch:L06}): an area \emph{that is working} produces an EEG of \emph{smaller amplitude}, because its neurons
+desynchronize to process different information.
+
+\section{The EEG signal}
+\begin{definizione}[EEG]
+The electroencephalogram is a non-invasive technique that records the brain's electrical activity with electrodes placed on the scalp.
+\end{definizione}
+From the signal analysis point of view:
+\begin{itemize}
+  \item the EEG is a multichannel \textbf{time series}, i.e.\ a \texttt{[samples $\times$ channels]} matrix;
+  \item its amplitude ranges from \SIrange{10}{100}{\micro V}, while the ECG is of the order of mV;
+  \item it is \textbf{non-stationary}: mean, variance and spectrum change over time (mental state, fatigue, attention, electrode impedance);
+  \item the signal-to-noise ratio (\textbf{SNR}) of raw EEG is \textbf{low};
+  \item it is strongly affected by \textbf{artifacts}: ocular (EOG: blinks, movements), muscular (EMG: jaw, neck, forehead), cardiac (ECG), power line (50 Hz in Europe), cable movement.
+\end{itemize}
+
+\begin{libro}[\sez{3.1.2}, \sez{4.6}]
+Artifacts of biological origin have characteristic spectral signatures: \textbf{EOG} produces large deflections at 3--4 Hz and below, \textbf{EMG} is maximal
+above 30 Hz. Other noise sources are impedance changes and the user's psychological state (boredom, distraction, stress, frustration with BCI errors).
+After digitization a 1--50 Hz band-pass and a 50/60 Hz \emph{notch} are often applied.
+\end{libro}
+
+\begin{lab}[Lab01 -- \file{lab01/plotting.m}]
+The first lab loads a GDF with \texttt{sload} (BioSig toolbox) and, for each channel, estimates the probability density of the samples with \texttt{ksdensity};
+then it plots the standard deviation against the mean of each channel. The EEG has amplitudes of the order of tens of $\mu$V,
+roughly centred distributions, and different channels have different offsets and variances (DC drift, different impedances): this is why detrending and spatial filtering are needed (Chapter~\ref{ch:L07}).
+\end{lab}
+
+\begin{lab}[Lab02 -- \file{lab02/lab02.m}]
+The first offline GDF has \texttt{s} of size $172032\times17$: 16 EEG channels + 1 trigger channel, $f_s=\SI{512}{Hz}$, hence $172032/512 = \SI{336}{s}$ of recording.
+The lab plots 5 s of the first three channels (amplitudes within $\pm\SI{80}{\micro V}$) and overlays the \texttt{h.EVENT} events (\texttt{TYP}, \texttt{POS}, \texttt{DUR}).
+\end{lab}
+
+\section{EEG as a multi-frequency oscillatory system}
+By convention the EEG is divided into bands, each associated, roughly, with a state:
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+Band & Slides & Book (\sez{3.1.2}) & Associated state \\
+\midrule
+$\delta$ (delta) & $<4$ Hz & 0.5--4 Hz & slow-wave sleep, infants \\
+$\theta$ (theta) & 4--7 Hz & 4--8 Hz & drowsiness, ``idling'' \\
+$\alpha$ (alpha) & 8--15 Hz & 8--13 Hz & relaxation, inhibition, eyes closed (occipital) \\
+$\mu$ (mu) & -- & 8--12 Hz & ``alpha'' of the sensorimotor areas, at motor rest \\
+$\beta$ (beta) & 15--32 Hz & 13--30 Hz & active thinking, concentration, alertness \\
+$\gamma$ (gamma) & $>32$ Hz & 30--100 Hz & sensory processing, integration, short-term memory \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{attenzione}
+Band limits are \emph{a convention} and change from author to author (for example beta is 13--30 in the book, 18--30 for SMR rhythms in the slides of Chapter~\ref{ch:L06},
+while the labs use 13--30 in \file{lab04} and 18--22 in \file{hw1}). What matters, especially in BMIs, are the \emph{subject-specific} bands (Chapter~\ref{ch:L09}).
+\end{attenzione}
+
+\section{The EEG power law}
+\begin{itemize}
+  \item The EEG power spectrum always follows a \textbf{$1/f$} trend: power decreases with frequency (roughly a straight line on a log--log scale).
+  \item At rest, above the $1/f$ background, the \textbf{alpha peak} (about 10 Hz) is usually visible.
+  \item Depending on the task a \textbf{beta peak} may be visible, for example the \emph{beta rebound} after the end of a movement.
+  \item \textbf{Gamma} is hard to extract from the EEG: it has very little power because of the $1/f$ law, it is attenuated by the skull's low-pass filtering and it overlaps with muscle artifacts (EMG $>30$ Hz).
+\end{itemize}
+Practical consequence: to compare different bands one works on a \textbf{logarithmic scale} (dB, log-power) and looks at the \emph{relative change} with respect to a baseline (ERD/ERS).
+
+\section{The alpha rhythm as an intrinsic oscillation}
+From the control systems point of view:
+\begin{itemize}
+  \item when the strongest input source is off (eyes closed), the visual system is \textbf{idle} and neurons oscillate together at their natural frequency: large alpha;
+  \item when the eyes are open, neurons are \textbf{sparsely recruited} to process visual information: they desynchronize and alpha is attenuated (\emph{alpha blocking}, Berger effect).
+\end{itemize}
+The $\mu$ rhythm does the same over the sensorimotor areas: it is large at motor rest and is attenuated when a body part is moved or its movement is imagined.
+
+\section{How to influence EEG oscillations}
+There are two ways to induce EEG modulations that a BMI can use.
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}lX}
+\toprule
+Evoked & visual, auditory or somatosensory stimulation; \emph{event-related potentials} (ERP); \textbf{phase-locked} activity.
+Examples: SSVEP, P300, error potentials (ErrP). \\
+\midrule
+Spontaneous & the user \emph{voluntarily} modulates specific rhythms; \textbf{non-phase-locked} activity.
+Examples: slow cortical potentials (SCP), cortical action potentials (with an implant), sensorimotor rhythms (motor imagery). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Evoked and self-paced activity}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+\textbf{Evoked} & \textbf{Self-paced} \\
+\midrule
+coherent response to an external stimulus & no common onset time \\
+signals \emph{phase-locked} to stimulus onset & sparse recruitment of neurons (within the area) \\
+similar response across trials & different response across trials (not phase-locked) \\
+possible changes due to attention and fatigue & possible changes due to attention and fatigue \\
+\midrule
+\textbf{linear temporal analysis} (e.g.\ shape of the evoked potential) & \textbf{non-linear spectro-temporal analysis} (e.g.\ PSD) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Why is the analysis different? If the response is \emph{phase-locked}, the \textbf{average} of the trials aligned to the stimulus cancels the noise (which has random phase)
+and keeps the response: averaging is linear. If instead the modulation is a change in the \emph{amplitude} of an oscillation whose phase is random from trial to trial,
+averaging the raw signal gives approximately zero. One must first compute the \emph{power}, a non-linear operation (squaring), and only then average.
+
+\begin{lab}[Lab02 and Lab03 -- averaging the raw signal is not enough]
+In \file{lab02.m} trials are extracted with \texttt{extractTrials} ($[\text{samples}\times\text{channels}\times\text{trials}]$) and the class average
+(\texttt{cueAverage}) of the raw C3 signal (channel 7) is computed for cues 771 (both feet) and 773 (both hands). \file{lab03.m} does the same on all three concatenated runs.
+The lab's final comment draws this chapter's conclusion: \emph{``Averaging raw EEG removes what is not time-locked: it does not show differences in MI rhythms between
+the two cues''}. The two averages are almost indistinguishable: motor imagery is self-paced, non-phase-locked activity. To see it, \textbf{band power} is needed
+(Lab04, Chapter~\ref{ch:L06}).
+
+\file{lab03.m} also shows how to \textbf{concatenate several runs}: the event positions of run $i$ must be shifted by \texttt{sum(sizes(1:i-1))} samples,
+and a vector \texttt{Rk} indicates which run each sample belongs to. Filtering must then be done \emph{run by run} (\texttt{bandpassRuns}),
+so as not to create artificial transients at the junction between two runs, where the signal is discontinuous.
+\end{lab}

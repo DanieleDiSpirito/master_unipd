@@ -1,0 +1,272 @@
+\chapter{Invasive BMIs}\label{ch:L02}
+
+\begin{riassunto}
+What an intracortical electrode records; multielectrode array configurations and implant risks; the two ways of analysing
+the recordings (spike sorting and LFP); population models and decoding (population vector, Wiener filter, Kalman);
+BMI learning over time; invasive BMIs in humans.
+\end{riassunto}
+
+\section{Invasive recordings}
+In invasive BMIs (Nicolelis, Nature 2001) the electrodes are \emph{inside} the brain tissue and record the activity of single neurons
+or of small groups. Compared with EEG the signal is much richer: action potentials, i.e.\ the \emph{output} of neurons, are visible
+with millisecond resolution. The price is surgery, with its risks, and limited stability over time.
+
+\section{What is recorded?}
+\subsection{The action potential}
+\begin{libro}[\sez{2.1}--\sez{2.5}]
+The neuron's membrane is a lipid bilayer crossed by selective \emph{ion channels}. Na$^+$, Cl$^-$ and Ca$^{2+}$ are more concentrated outside,
+K$^+$ and organic anions inside; active pumps maintain this imbalance and therefore a \textbf{resting potential} of about \SIrange{-65}{-70}{mV}.
+If the synaptic inputs bring the potential beyond a threshold (about \SI{-40}{mV} in the book's example), Na$^+$ channels open: sodium flows in and the potential rises
+quickly above 0 mV. Then K$^+$ channels open: potassium flows out and the potential falls again. This excursion is the \textbf{action potential} or \emph{spike}.
+\begin{itemize}
+  \item The spike is an \emph{all-or-none}, stereotyped event: the information is not in its shape but in the \textbf{firing rate} (spikes/s) and/or in the \textbf{timing} of the spikes.
+  \item Neuron structure: \emph{dendrites} (input), \emph{soma}, \emph{axon} (output, often myelinated: white matter); the cell bodies form the grey matter.
+  \item \emph{Synapses} are usually chemical: the presynaptic spike releases neurotransmitters that open channels on the postsynaptic neuron, generating EPSPs (excitatory) or IPSPs (inhibitory).
+  \item Threshold model: the neuron sums the EPSPs/IPSPs and, if the sum exceeds the threshold, it fires a spike. It is a hybrid analog--digital device.
+\end{itemize}
+\end{libro}
+
+\subsection{Extracellular recording}
+A microelectrode close to a neuron, but outside it, measures the potential difference with respect to a reference (often a screw in the skull).
+During the spike Na$^+$ enters the cell: the nearby extracellular space becomes negative and a negative deflection is observed first, then a positive one.
+The amplitude is below one millivolt and decreases with the distance between electrode and neuron.
+
+With electrodes in several areas (Carmena et al., PLoS Biology 2003: frontal and parietal motor areas of both hemispheres) hundreds of neurons are recorded
+simultaneously; after decoding, each area contributes to a different extent to the reconstruction of the movement.
+
+\section{Multielectrode array configurations}
+\begin{itemize}
+  \item Geometry and number of channels depend on the device; typical arrays have 60, 64, 96, 100 or 256 electrodes.
+  \item Electrode diameter: \SIrange{10}{30}{\micro m}, comparable to the soma of a neuron.
+  \item Each array is implanted in a specific region (M1, PMd, parietal area, \dots).
+  \item \textbf{One electrode records the spikes of several} nearby \textbf{neurons}, hence the \textbf{spatial localization problem}: which neuron generated the spike?
+  \item Hardware solution: the \textbf{tetrode}, four twisted wires, a multisite electrode.
+\end{itemize}
+
+\begin{libro}[\sez{3.1.1} Tetrodes and multi-unit recording]
+With a tetrode each nearby neuron has a unique ``signature'' on the four sites, because its distance from each wire is different:
+in this way up to about 20 neurons can be isolated with a single tetrode. Implantable arrays are of three kinds:
+\emph{microwire} (tungsten, platinum, steel), \emph{silicon} (Utah array, $10\times10$ electrodes 1 mm long, and Michigan array, recording along the whole shank),
+and \emph{flexible} (polyimide, parylene), with mechanical properties closer to tissue and therefore less shear-induced inflammation.
+The number of recordable neurons is often 10--50\% lower than the number of electrodes, because some electrodes give no useful signal.
+\end{libro}
+
+\subsection{Distance, localization and interactions}
+\begin{itemize}
+  \item The amplitude of the recorded spike is a function of the \textbf{distance} between neuron and electrode. With multisite electrodes the position of the neuron can be estimated by \textbf{triangulation},
+  comparing the amplitudes on the different sites.
+  \item The geometrically precise distribution of the sites also allows reconstructing the \textbf{spatial relations} between the isolated neurons and their functional interactions
+  (Buzsáki, Nat.\ Neurosci.\ 2004: pyramidal cells and interneurons, with functionally connected pairs identified from the correlations between spike trains).
+\end{itemize}
+
+\subsection{Insertion risks}
+\begin{itemize}
+  \item \textbf{Compression}: when the array is inserted the tissue is compressed (\emph{dimpling}) and the underlying circuitry is distorted.
+  \item \textbf{Sharper is better}: sharper electrodes reduce distortion and the risk of dimpling.
+  \item \textbf{Slower is better} (Welsh \& Schwarz, 1999): slow insertion produces little compression and little distortion; fast insertion causes large compression and, in the cerebellum example, loss of Purkinje cells.
+  \item \textbf{Glial scar}: chronic tissue responses reduce recording stability. The glial reaction is one of the factors, together with mechanical and electrode-related ones (Polikov et al., 2005).
+\end{itemize}
+
+\begin{libro}[\sez{3.1.1}, \sez{7.4}]
+Glial cells surround the implanted device and first form scar tissue and then an insulating sheath that increases the electrodes' impedance:
+signal quality degrades over time. Research on biocompatibility tries to reduce the problem by coating the electrodes with polymers.
+ECoG, which does not penetrate the blood--brain barrier, is a more stable compromise (see Chapter~\ref{ch:L03}).
+Despite these limitations, a BrainGate patient was still controlling a cursor 1000 days after implantation (Simeral et al., 2011).
+\end{libro}
+
+\section{Analysis methods: spike sorting and LFP}
+The raw signal of an intracortical electrode contains two components, separated by frequency filtering:
+\begin{itemize}
+  \item \textbf{high frequency} (about 300 Hz -- a few kHz): spikes, i.e.\ the activity of \emph{single} neurons. They are \textbf{detected} with a threshold and \textbf{assigned} to neurons by shape-based clustering (\emph{spike sorting});
+  \item \textbf{low frequency} (\SIrange{0.1}{300}{Hz}): the \textbf{Local Field Potential} (LFP), the activity of the \emph{population} of nearby neurons.
+\end{itemize}
+(Quiroga \& Panzeri, Nat.\ Rev.\ Neurosci.\ 2009.)
+
+\section{Spike sorting}
+\subsection{Why it is needed}
+The signal of an extracellular electrode is a mixture of the spikes of several nearby neurons (\emph{multi-unit hash}): the closest neurons give larger deflections.
+In the study by Nicolelis et al.\ (PNAS 2003) six sites were recorded simultaneously in 5 cortical areas, 30 days after implantation.
+How can the activity of single neurons be separated?
+
+\begin{libro}[\sez{4.1} Spike sorting]
+The simplest method classifies spikes by \textbf{peak amplitude}, but different neurons may have the same amplitude.
+The method most used in commercial systems is the \textbf{window discriminator}: the experimenter looks at the aligned waveforms and places ``windows'' through which
+the spikes of a given neuron must pass. It is manual. The current trend is \textbf{automatic clustering} of waveforms, described by features extracted
+through \textbf{PCA} or wavelets.
+\end{libro}
+
+\subsection{Manual procedure (Nicolelis et al., 2003)}
+\begin{enumerate}
+  \setcounter{enumi}{-1}
+  \item \textbf{Voltage threshold} for each channel: each crossing is a candidate event and the waveform around it is cut out.
+  \item[A.] \textbf{PCA}: each waveform is a vector of samples; it is projected onto the first two principal components. About 4 clusters are already visible in the PC1--PC2 space.
+  \item[B.] \textbf{Artifact removal}: spurious shapes, for example facial-movement artifacts, are looked for and discarded.
+  \item[C.] \textbf{PCA recomputed} on the valid spikes only: the clusters become more separated.
+  \item[D.] The \textbf{multi-unit} cluster is isolated (mixture of shapes, no refractory period).
+  \item[E.] The other clusters are highlighted manually, one for each candidate \textbf{single unit}.
+  \item[F.] The clusters are ``cut'' in the 2D and 3D PC space.
+  \item[G.] \textbf{Statistics}: each single unit must have its own shape and amplitude, a \textbf{refractory period} (no inter-spike interval, ISI, below about 1--2 ms) and a consistent ISI histogram.
+  The multi-unit cluster, instead, has no refractory period.
+\end{enumerate}
+
+\subsection{Cluster quality statistics}
+\begin{itemize}
+  \item \textbf{MANOVA F}: tests whether the clusters' mean vectors are different. Large values support the separation, if the test's assumptions hold (normality, homoscedasticity).
+  \item \textbf{Davies--Bouldin index}: compares the internal spread of the clusters with the distance between clusters:
+  \[
+  DB = \frac{1}{k}\sum_{i=1}^{k}\max_{j\neq i}\frac{s_i + s_j}{d(\vect c_i,\vect c_j)},
+  \]
+  where $s_i$ is the mean distance of the points of cluster $i$ from its centroid $\vect c_i$. \textbf{Lower is better}: compact, distant clusters.
+\end{itemize}
+These metrics alone are not enough: a single unit must also be checked with the refractory period, the waveform and the stability of the recording over time.
+
+Result of Nicolelis et al.\ (2003): from \textbf{384 implanted microwires} \textbf{247 single units} were isolated.
+
+\section{Modelling and decoding population activity}
+From the raw data, through spike sorting, the activity of single neurons is obtained (firing rates in time bins), which becomes the input of the decoding model.
+The protocol of Carmena et al.\ (2003):
+\begin{enumerate}
+  \item the monkey performs a task (reaching/grasping) with a joystick or a \emph{pole} while neurons and kinematics are recorded together;
+  \item a model is trained to predict the kinematics from the firing rates;
+  \item the experiment switches to \emph{brain control}: the cursor or robot is moved by the model and the real arm can stay still.
+\end{enumerate}
+
+\subsection{Population vector (Georgopoulos et al., Science 1986)}
+\paragraph{Directional tuning.} An M1 neuron is recorded while the monkey performs reaching movements in different directions (5 repetitions per direction).
+The firing rate varies with direction in an approximately cosine fashion:
+\[
+r_i(\theta) \approx b_i + k_i\cos(\theta - \theta_i^{pref}).
+\]
+The \textbf{preferred direction} $\theta_i^{pref}$ is the one with maximum firing.
+
+\paragraph{Individual contributions.} Each neuron ``votes'' for its preferred direction with a weight equal to its activity:
+\[
+\vect v_i(t) = r_i(t)\,\vect p_i,
+\]
+where $i$ is the neuron index, $t$ the current time bin, $\vect p_i$ the unit vector of the preferred direction and $r_i(t)$ the firing rate in the bin.
+
+\paragraph{Sum and direction.}
+\[
+\vect P(t) = \sum_{i=1}^{N} r_i(t)\,\vect p_i,\qquad \hat\theta(t) = \atantwo\!\big(P_y(t), P_x(t)\big).
+\]
+The angle of the resulting vector estimates the movement direction. $\atantwo$ is used instead of $\arctan(P_y/P_x)$ because it returns the angle in the correct quadrant, in $(-\pi,\pi]$.
+
+\begin{libro}[\sez{6.2.2}, \sez{7.1.2} -- Eq.\,7.1]
+Rao writes the population vector with normalized firing rates:
+\[
+\vect d \;=\; \sum_i \frac{r_i - r_{0,i}}{r_{\max,i}}\;\vect p_i ,
+\]
+where $r_{0,i}$ is the baseline firing rate and $r_{\max,i}$ the maximum one. Subtracting the baseline is essential: a neuron firing at 20 spikes/s ``at rest''
+must not push the vector towards its preferred direction. Normalization prevents neurons with a larger gain from dominating.
+In the experiment by Velliste et al.\ (2008) the population vector was 4D (X, Y, Z velocity of the end-effector + gripper opening velocity);
+velocity was integrated to obtain position and converted into joint angles with inverse kinematics. A monkey with \textbf{116 M1 neurons} fed itself
+with 61\% success on the whole task and 98\% on positioning alone.
+\end{libro}
+
+\paragraph{When does it work well?}
+\begin{itemize}
+  \item the preferred directions \textbf{cover} the movement space uniformly;
+  \item the tuning curves have \textbf{comparable shapes and gains};
+  \item \textbf{baseline} activity is removed or balanced.
+\end{itemize}
+Non-uniform sampling (e.g.\ many neurons with preferred direction ``to the right'') or inhomogeneous tuning \textbf{bias the estimate}.
+Alternatives: linear coefficients learned from data (\textbf{Wiener filter}) or state estimation over time (\textbf{Kalman filter}).
+
+\subsection{Linear model: the Wiener filter}
+A motor variable (e.g.\ hand position $x$) is estimated as a \textbf{weighted sum of the firing rates} of the neurons over the last time steps:
+\[
+y(t) = b + \sum_{u=-m}^{n} \vect a(u)\T\vect x(t-u) + \varepsilon(t),
+\]
+where $\vect x(t-u)$ is the vector of firing rates of all neurons at lag $u$, $\vect a(u)$ the weight vector at lag $u$, $b$ an offset,
+$y(t)$ the reconstructed trajectory and $\varepsilon(t)$ the residual error. In causal (online) use only past lags are used ($m=0$).
+\begin{itemize}
+  \item It is a \textbf{multidimensional linear regression} (Wiener filter).
+  \item In \textbf{calibration}, given $y(t)$ (measured kinematics) and the firing rates, the model learns $\vect a(u)$ by least squares.
+  \item Carmena et al.: firing rates in \textbf{100 ms} bins, \textbf{10 past bins} (1 s of history) to predict the kinematics at each instant;
+  model trained on \textbf{10 minutes} of previous data.
+  \item Decoder and parameters are \textbf{subject-dependent}: number of neurons, number of lags and bin size must be chosen for each animal.
+  \item \textbf{Independent models} are trained for the X, Y, Z hand coordinates, for the X, Y velocity and for the \emph{gripping force}.
+  \item The contribution to the prediction varies across areas and units: it can be estimated with a \emph{neuron dropping} analysis, removing neurons and measuring the loss of performance.
+\end{itemize}
+
+\begin{libro}[\sez{5.2.1} Linear regression -- least-squares solution]
+If all lagged firing rates plus a column of ones for the offset are stacked into a matrix $U$ (one row per time instant), and the kinematics into a vector $\vect d$,
+the problem is
+\[
+\min_{\vect w}\;E(\vect w)=\lVert \vect d - U\vect w\rVert^2
+\quad\Rightarrow\quad
+\nabla_{\vect w}E = -2U\T(\vect d - U\vect w) = 0
+\quad\Rightarrow\quad
+\vect w = (U\T U)^{-1}U\T\vect d .
+\]
+$(U\T U)^{-1}U\T$ is the \emph{Moore--Penrose pseudoinverse}. Linear regression is surprisingly effective in invasive BCIs, fast and simple,
+but it gives no estimate of uncertainty. In Wessberg et al.\ (2000) a neural network did no better than the linear filter (correlation 0.6--0.7 with the real trajectory);
+the model was \textbf{continuously retrained on the last 10 minutes} to track non-stationarities.
+\end{libro}
+
+\begin{libro}[\sez{4.4.5}, \sez{7.2.1} -- the Kalman filter as a decoder]
+Wu, Black et al.\ (2006) model the kinematic state $\vect x_t=[p_x,p_y,v_x,v_y,a_x,a_y]\T$ and the observations $\vect y_t$ (firing rates) with two linear Gaussian equations:
+\[
+\vect x_t = A\vect x_{t-1} + \vect n_t,\qquad \vect y_t = B\vect x_t + \vect m_t,\qquad \vect n_t\sim\mathcal N(0,Q),\ \vect m_t\sim\mathcal N(0,R).
+\]
+At each step the filter \emph{predicts} the state with the dynamics ($\bar{\vect x}_t=A\hat{\vect x}_{t-1}$, $M_t = AS_{t-1}A\T + Q$) and \emph{corrects} it with the observation prediction error:
+\[
+\hat{\vect x}_t = \bar{\vect x}_t + K_t(\vect y_t - B\bar{\vect x}_t),\qquad K_t = S_tB\T R^{-1},\qquad S_t = (B\T R^{-1}B + M_t^{-1})^{-1}.
+\]
+If the measurement noise $R$ is large, the gain $K_t$ is small and the dynamics is trusted more. $A,B,Q,R$ are estimated from the training data.
+With different lags for each neuron (0--280 ms) the Kalman filter outperformed both the population vector and the linear filter. In humans too (Kim et al., 2008)
+the Kalman filter and \emph{velocity} rather than position control improve cursor control.
+\end{libro}
+
+\section{Invasive BMIs in action}
+Velliste et al.\ (Nature, 2008): two monkeys control an anthropomorphic robotic arm with a gripper and feed themselves.
+Prediction and robot control happen in real time; the monkey's arm is restrained.
+
+\section{BMI learning over time: long-term plasticity}
+Carmena et al.\ (2003) observe:
+\begin{itemize}
+  \item a \textbf{positive trend} in performance across sessions, i.e.\ a learning effect;
+  \item a drop and then a new recovery when the robot is introduced, since it has its own dynamics to adapt to;
+  \item the \textbf{neural contribution to position prediction increases} with training, because position is the variable used to control the BMI;
+  \textbf{velocity} prediction shows no comparable trend.
+\end{itemize}
+Learning effects therefore depend on the \textbf{variable used for control}: the brain adapts to what it receives as feedback.
+
+\begin{libro}[\sez{7.4.1} -- formation of a stable cortical representation]
+Ganguly \& Carmena (2009) keep a linear decoder \textbf{fixed} for 19 days. Performance improves during the first 10 days and then stays close to 100\%
+from the very beginning of each session; trajectories become more direct and stereotyped. The most surprising result: even when \textbf{the decoder weights are randomly shuffled}
+(\emph{shuffled decoder}) the animal regains accurate control within a few days. The cortex is plastic enough to learn an arbitrary map,
+as already in Fetz's 1969 experiment (\emph{operant conditioning}, \sez{7.1.1}). A BMI is therefore not only a decoder: it is also a \emph{skill learned} by the user
+(Chapter~\ref{ch:L12}).
+\end{libro}
+
+\section{Multi-unit recordings in humans}
+Hochberg et al.\ (Nature 2006) and the commentary by Leigh et al.\ (Nature 2006) describe the first BrainGate clinical trial.
+\begin{libro}[\sez{7.3.1} Cursor and robotic control using a multielectrode array implant]
+The BrainGate sensor ($10\times10$ array, electrodes 1 mm long, $4\times4$ mm area) was implanted in the M1 hand area of a tetraplegic man (MN),
+3 years after his spinal cord injury. M1 neurons still modulated with \emph{imagined} movements: some were selective (opening/closing the hand,
+flexing the wrist), others responded to everything. A linear filter (pseudoinverse) mapped up to \textbf{73 neurons} over the last second (\textbf{20 bins of 50 ms})
+onto the cursor position; calibration asked the subject to \emph{imagine} following a cursor moved by a technician.
+Correlation with the technician's cursor: about 0.5. MN opened e-mails, adjusted the TV, played Pong, opened and closed a prosthetic hand and moved objects with a robotic arm.
+\end{libro}
+
+\section{Local Field Potentials (LFP)}
+\subsection{What they are}
+\begin{itemize}
+  \item The LFP is the \textbf{low-frequency component} (\SIrange{0.1}{300}{Hz}) of the recorded signal.
+  \item It reflects the \textbf{summed dendritic activity} of the neurons within a sphere of radius \SIrange{50}{300}{\micro m} around the electrode.
+  \item It correlates more with the \textbf{input} of an area (synapses, postsynaptic potentials), while spikes reflect its \textbf{output}.
+  \item It is a serious alternative to spikes: \textbf{easier to measure} (no spike sorting needed, and more robust to the glial scar and to neuron ``drift'')
+  and it carries information about \textbf{motor intention}.
+\end{itemize}
+It is the same kind of signal (synchronized postsynaptic potentials) that, much more attenuated and spatially filtered, is recorded with ECoG and EEG (Chapter~\ref{ch:L03}).
+
+\subsection{LFP and direction decoding}
+\begin{itemize}
+  \item Rickert et al.\ (J.\ Neurosci.\ 2005): the \textbf{spectral amplitude} of motor-cortex LFPs varies with movement direction;
+  the tuning \textbf{depends on the frequency band} (low and high bands have different tuning). Spectral features allow decoding the direction.
+  \item The \emph{decoding power} DP is the fraction of correctly decoded directions; more channels and well-chosen band combinations improve decoding.
+  \item Mehring et al.\ (Nat.\ Neurosci.\ 2003): movement targets and trajectories are decoded from multichannel LFPs with performance \textbf{comparable to single-unit activity} (SUA) in that task.
+\end{itemize}
+This idea (band power as features, choice of the most informative bands) is the same one used for EEG in motor imagery BMIs
+(Chapters~\ref{ch:L06}, \ref{ch:L07}, \ref{ch:L09}).

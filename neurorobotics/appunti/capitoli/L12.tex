@@ -1,0 +1,142 @@
+\chapter{La BMI come entità che apprende}\label{ch:L12}
+
+\begin{riassunto}
+La BMI è solo un decoder? Le ipotesi del decoder e gli approcci classici (adattamento, zero-training, deep learning); un approccio olistico (utente, decoder e robot come entità che apprendono);
+le prove dell'apprendimento dell'utente al Cybathlon (2016, 2019--2020, 2024).
+\end{riassunto}
+
+\section{La BMI è solo un decoder?}
+Nella visione più semplice la BMI è una scatola \emph{input $\to$ decoder $\to$ output}: l'input è l'EEG, l'output un comando. Questa visione si regge su due ipotesi:
+\begin{itemize}
+  \item \textbf{stabilità dei dati in ingresso}: la distribuzione delle feature resta la stessa tra calibrazione e uso, tra sessioni e nel corso della sessione;
+  \item \textbf{relazione biunivoca tra input e output}: a un certo pattern EEG corrisponde sempre lo stesso comando, e viceversa.
+\end{itemize}
+Entrambe sono violate in pratica: l'EEG non è stazionario (Capitolo~\ref{ch:L03}), l'utente riceve feedback e cambia i propri pattern, lo stesso intento può produrre pattern diversi.
+
+\subsection{La BMI come strumento di decodifica}
+Nella visione ``utente $\to$ decoder'' le \textbf{sfide} sono:
+\begin{itemize}
+  \item \textbf{robustezza} (alla non stazionarietà, agli artefatti, all'ambiente);
+  \item \textbf{uso quotidiano da parte degli utenti finali} (fuori dal laboratorio, per lunghi periodi);
+  \item \textbf{impatto traslazionale} (dalla ricerca alla pratica clinica e domestica).
+\end{itemize}
+Gli approcci più comuni lavorano tutti \emph{sul decoder}:
+\begin{enumerate}
+  \item \textbf{unbiasing e auto-adattamento} (Vidaurre et al.\ 2006, 2011): il decoder si aggiorna online.
+  Vidaurre et al.\ (2006) propongono una BCI completamente adattiva online; nel lavoro del 2011 (\emph{co-adaptive calibration}) si parte da un decoder generico indipendente dal soggetto,
+  si adattano in modo supervisionato media e covarianza (e poi feature specifiche) mentre l'utente riceve già feedback, e infine si adatta in modo non supervisionato
+  (es. la sola media globale, l'\emph{unbiasing}) per seguire il drift. Lo scopo è ridurre la \emph{BCI inefficiency};
+  \item \textbf{zero-training}: eliminare la calibrazione con modelli inter-soggetto o trasferiti da sessioni precedenti;
+  \item \textbf{deep learning} (RNN, CNN, \dots): imparare filtri e classificatore direttamente dal segnale. Servono però molti dati, che nell'EEG sono pochi, e i modelli sono poco interpretabili.
+\end{enumerate}
+
+\begin{libro}[\sez{9.3} -- BCI illiteracy]
+Il 15--30\% degli utenti non riesce a controllare una BCI basata sui ritmi sensorimotori. Tra le proposte per affrontarlo: training migliori, feedback adattivo, paradigmi alternativi e co-adattamento.
+\end{libro}
+
+\subsection{Ma la BMI è un sistema a ciclo chiuso}
+\begin{itemize}
+  \item è un \textbf{sistema a ciclo chiuso} (Capitolo~\ref{ch:L01});
+  \item l'\textbf{ambiente} può fornire input aggiuntivi (contesto, sensori del robot, shared control);
+  \item l'\textbf{applicazione} può influenzare i pattern neurali dell'utente (il feedback cambia ciò che l'utente fa);
+  \item le \textbf{prestazioni del decoder} possono essere a loro volta un input aggiuntivo (l'utente reagisce agli errori, vedi ErrP nel Capitolo~\ref{ch:L05}).
+\end{itemize}
+Gli aspetti chiave sono quindi tre: l'\textbf{utente}, il \textbf{decoder} e l'\textbf{applicazione}, cioè l'interfaccia con il mondo esterno.
+
+\section{Un approccio di ricerca più olistico}
+La BMI è una \textbf{entità che apprende su tre livelli} (vedi la figura del Capitolo~\ref{ch:L01}):
+\begin{itemize}
+  \item \textbf{utente}: \emph{user centered design}, cioè progettare il sistema e il training attorno all'utente;
+  \item \textbf{decoder}, con l'\emph{interazione utente--decoder} (mutual learning);
+  \item \textbf{robot}: intelligenza artificiale del dispositivo (shared control).
+\end{itemize}
+
+\subsection{``BCI is a skill to be learned'' (Carmena et al., PLoS Biology 2003)}
+Nelle scimmie con BMI invasiva sia l'\textbf{accuratezza nell'applicazione} sia i correlati dell'\textbf{apprendimento del soggetto} crescono con le sessioni:
+usare una BMI è un'abilità che si impara, come una abilità motoria.
+\begin{libro}[\sez{6.2.1}, \sez{7.4}]
+Il libro riporta lo stesso concetto: l'\emph{operant conditioning} a livello di popolazione (Wolpaw) e la formazione di \emph{mappe} corticali stabili con un decoder fisso
+(Ganguly \& Carmena 2009, Capitolo~\ref{ch:L02}). Entrambi suggeriscono di non cambiare il decoder troppo spesso, per lasciare che l'utente impari.
+\sez{9.1.7}: un decoder che si adatta troppo velocemente ``insegue'' l'utente e i due apprendimenti interferiscono.
+\end{libro}
+
+\section{Prove dell'apprendimento dell'utente al Cybathlon}
+\subsection{Il Cybathlon}
+\begin{itemize}
+  \item La prima competizione neurorobotica: il passo successivo per la ricerca sull'interazione uomo--robot.
+  \item Valuta le tecnologie robotiche assistive \textbf{fuori dal laboratorio}.
+  \item 76 team internazionali dal mondo accademico e industriale; 8 discipline della vita quotidiana (Vision Assistance, Wheelchair, Arm Prosthesis, Leg Prosthesis, Exoskeleton, FES Bike,
+  Assistance Robot, \textbf{BCI Race}).
+  \item Il team di Padova ha partecipato alla BCI race nel 2016, 2019, 2020 e 2024 (nel 2024 anche con un team di studenti).
+\end{itemize}
+
+\subsection{Una BMI MI tradizionale a due classi}
+Il sistema usa \textbf{metodi standard} (Novak et al., 2018):
+\begin{itemize}
+  \item EEG a 16 canali sulla corteccia sensorimotoria;
+  \item derivazione Laplaciana;
+  \item densità spettrale di potenza;
+  \item classificatore quadratico.
+\end{itemize}
+Le scelte su cui si concentra il lavoro sono due: \textbf{Focus 1}, promuovere l'apprendimento dell'utente (\emph{user training}); \textbf{Focus 2}, il passaggio dalla BMI all'applicazione (\emph{controller}).
+
+\begin{lab}[È la stessa pipeline dei lab]
+Il dataset dei laboratori segue proprio questo schema: MI \emph{both hands} contro \emph{both feet}, 16 canali, Laplaciano (\file{hw1}, \file{hw2}), PSD (\file{hw2}),
+selezione con Fisher score (\file{lab07}), classificatore gaussiano/quadratico (Capitolo~\ref{ch:L10}) e control framework (\file{ema}/\file{dynamic}, Capitolo~\ref{ch:L11}).
+\end{lab}
+
+\subsection{Cybathlon 2016}
+\begin{itemize}
+  \item \textbf{Il gioco}: due piloti (P1, P2), percorso da maggio a ottobre 2016, da 3 a 5 mesi di training. La slide riassume il passaggio come \emph{``from 2 classes to 3.5 commands''}: con una BMI a sole 2 classi (più l'intentional non-control) il controller deve produrre i comandi che il gioco richiede.
+  \item \textbf{Apprendimento dell'utente}: tempo di gara da \textbf{più di 140 s} a \textbf{meno di 120 s}; i piloti hanno imparato a controllare l'applicazione.
+  \item \textbf{Apprendimento del decoder}: accuratezza di decodifica da \textbf{meno del 70\%} a \textbf{più del 95\%}; il decoder ha seguito la curva di apprendimento dell'utente (ricalibrazioni).
+  \item \textbf{Mutual learning}: anche quando l'accuratezza del decoder è circa al massimo, le prestazioni di gara continuano a crescere. Che cosa manca nel modello? L'apprendimento dell'utente.
+  \item \textbf{Correlati neurali}: la \emph{discriminabilità} delle feature (es. Fisher score) è un correlato neurale dell'apprendimento e cresce nel periodo di training.
+  \item \textbf{Risultati}: 30 s più veloce del secondo in finale; record nelle qualificazioni (\textbf{90 s}); prestazioni stabili tra qualificazioni e finale.
+\end{itemize}
+Riferimenti: Perdikis, Tonin, Millán, IEEE Spectrum 2017; Perdikis*, Tonin* et al., PLOS Biology 2018.
+
+\subsection{Cybathlon 2019--2020}
+\begin{itemize}
+  \item \textbf{Percorso}: Road to BCI Series (giugno--settembre 2019) e Road to Cybathlon 2020 (settembre--novembre 2020); 5 mesi e 3 mesi di training, con \textbf{un anno di pausa} in mezzo; ancora 2 classi e 3,5 comandi.
+  \item \textbf{Apprendimento dell'utente}: tempo di gara da \textbf{più di 240 s} a \textbf{meno di 180 s}.
+  \item \textbf{Apprendimento del decoder}: accuratezza da \textbf{meno del 50\%} a \textbf{più del 70\%}.
+  \item \textbf{Apprendimento a breve termine}: la discriminabilità cresce nel breve periodo, ma non c'è effetto a lungo termine (dopo la pausa di un anno riparte da capo).
+  \item \textbf{Apprendimento a lungo termine}: la \textbf{distanza riemanniana} è una nuova metrica neurale dell'apprendimento. Cresce nel breve periodo e si \textbf{stabilizza dopo la pausa}: c'è un effetto di apprendimento a lungo termine che la discriminabilità non vedeva.
+  \item \textbf{Risultati}: più di 40 s più veloce del secondo; prestazioni stabili sotto la media.
+\end{itemize}
+Riferimento: Tortora*, Beraldo* et al., J.\ NeuroEng.\ Rehabil.\ 19:69, 2022.
+
+\paragraph{La distanza riemanniana.} Le matrici di covarianza (simmetriche, definite positive) non stanno in uno spazio euclideo ma su una \emph{varietà riemanniana}.
+La distanza naturale tra due covarianze $C_1$, $C_2$ è
+\[
+\delta_R(C_1,C_2) = \big\|\log\big(C_1^{-1/2}C_2C_1^{-1/2}\big)\big\|_F = \sqrt{\sum_{i}\ln^2\lambda_i\big(C_1^{-1}C_2\big)},
+\]
+con $\lambda_i$ autovalori di $C_1^{-1}C_2$. È nulla se le covarianze coincidono, è invariante per trasformazioni lineari invertibili dei canali e tiene conto della \emph{struttura} (forma) delle distribuzioni,
+non solo della distanza tra le medie come il Fisher score. Calcolata tra le covarianze delle due classi, misura quanto i pattern dell'utente sono separati.
+
+\subsection{Cybathlon 2024}
+\begin{itemize}
+  \item \textbf{Interfaccia del gioco}: 2 segnali di controllo continui e 2 discreti; 5 compiti, 2 ripetizioni per compito.
+  \item \textbf{Strategia di controllo continua} (BMI MI a 2 classi, both feet / both hands): un lato della BMI aumenta la velocità angolare (angolo del volante),
+  e la velocità lineare dipende dall'angolo (massima a 0°, con decadimento esponenziale); l'altro lato dà la massima velocità angolare con velocità lineare nulla.
+  \item \textbf{Strategia di controllo sequenziale}: una ``bussola'' ruota a velocità angolare fissa; la prima volta che si supera la soglia si ha un movimento lineare nella direzione della bussola,
+  la seconda volta un click A/B sul settore.
+  \item \textbf{Requisiti per l'utente}: modulazione precisa dei pattern neurali; controllo ottimale a 2 classi; \textbf{timing preciso} per inviare i comandi discreti; \textbf{intentional non-control} ottimale (Capitolo~\ref{ch:L11}).
+  \item \textbf{Strategia di training}: un utente ben allenato con un decoder both hands vs both feet (un decoder mano destra/sinistra rendeva molto ma era instabile);
+  un utente naïve (team studenti) con decoder both hands vs both feet, che riusciva a modulare \textbf{una sola classe}, per cui la strategia è stata adattata.
+\end{itemize}
+
+\section{L'esperienza del Cybathlon: quali sono gli aspetti chiave?}
+\begin{itemize}
+  \item La BMI non è solo un decoder: \textbf{utente}, \textbf{decoder} e \textbf{applicazione} apprendono e si adattano insieme (\emph{mutual learning}).
+  \item L'apprendimento dell'utente è misurabile (tempo di gara, discriminabilità, distanza riemanniana) e avviene su scale di tempo diverse (breve e lungo termine).
+  \item Il decoder deve seguire la curva di apprendimento dell'utente; anche con il decoder ``al massimo'' le prestazioni migliorano.
+  \item La strategia di controllo (Focus 2) va progettata sulle capacità reali dell'utente.
+\end{itemize}
+
+\section*{Risorse}
+\begin{itemize}
+  \item Perdikis et al., \emph{The Cybathlon BCI race: Successful longitudinal mutual learning with two tetraplegic users}, PLOS Biology 16(5):e2003787, 2018.
+  \item Tortora et al., \emph{Neural correlates of user learning during long-term BCI training for the Cybathlon competition}, J.\ NeuroEng.\ Rehabil.\ 19:69, 2022.
+\end{itemize}

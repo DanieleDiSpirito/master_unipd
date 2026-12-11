@@ -1,0 +1,173 @@
+\chapter{Control framework: accumulo dell'evidenza}\label{ch:L11}
+
+\begin{riassunto}
+Dal flusso di probabilità del classificatore al comando: perché serve accumulare l'evidenza; voting e media mobile; \emph{exponential smoothing};
+il framework basato su un \emph{sistema dinamico} (forza libera e forza BMI); l'\emph{intentional non-control}.
+\end{riassunto}
+
+\section{Il problema}
+Il classificatore (Capitolo~\ref{ch:L10}) produce a ogni frame (16 Hz) un vettore di probabilità a posteriori $\vect{pp}(t) = [p_1(t),\dots,p_{N_c}(t)]$, con $\sum_c p_c = 1$.
+Questo flusso è \textbf{erratico}:
+\begin{itemize}
+  \item la single-sample accuracy è bassa (spesso 60--70\%), quindi molte finestre sono classificate male;
+  \item le probabilità saltano da un frame all'altro (rumore, artefatti, non stazionarietà, finestre sovrapposte ma comunque rumorose);
+  \item inviare direttamente $\argmax_c p_c(t)$ al robot 16 volte al secondo produrrebbe un comportamento caotico e frustrante.
+\end{itemize}
+Soluzione: \textbf{integrare le probabilità a posteriori nel tempo}, cioè accumulare evidenza sull'intenzione dell'utente. Caratteristiche del framework:
+circa un \textbf{filtro passa-basso}; una \textbf{funzione di trasferimento}; una o più \textbf{soglie} per stabilire la classe selezionata;
+\textbf{reset alla distribuzione uniforme} ($1/N_{classi}$) all'inizio di ogni trial.
+Nasce così una nuova \textbf{accuratezza per trial} (o per comando), diversa dalla single-sample accuracy (basata sull'uscita del classificatore) e dipendente dai parametri di accumulo.
+
+In sintesi, serve un \textbf{control framework} che \emph{accumuli l'evidenza} nel tempo e produca un comando solo quando è sufficientemente sicuro.
+È lo stesso principio della media su più ripetizioni nella P300 (Capitolo~\ref{ch:L05}), o della TAC per l'anticipazione (Capitolo~\ref{ch:L06}).
+
+\section{Metodi semplici}
+\begin{itemize}
+  \item \textbf{Voting}: si contano le decisioni ($\argmax$) degli ultimi $K$ frame e vince la maggioranza. Semplice, ma butta via l'informazione sulla confidenza.
+  \item \textbf{Media mobile}: $D(t) = \frac1K\sum_{k=0}^{K-1}\vect{pp}(t-k)$ su un \emph{control buffer} (es. 0,5 s, cioè 8 frame a 16 Hz).
+  Esempio della slide: con le probabilità 0,6; 0,3; 0,9; 0,2; 0,8; 0,7; 0,8; 0,6; 0,9 nel buffer la media è circa 0,64. Stabilizza l'uscita, ma tutti i campioni pesano uguale e serve memorizzare la finestra.
+  \item \textbf{Sistema dinamico} (Sezione~\ref{sec:dyn}).
+  \item \textbf{Soglia}: si emette il comando quando $D_c(t)$ supera una soglia $\theta_c$ (es. 0,8--0,9), poi si resetta.
+\end{itemize}
+
+\section{Exponential smoothing}
+\[
+\boxed{\;D(t) = \alpha\,D(t-1) + (1-\alpha)\,\vect{pp}(t)\;}
+\qquad \alpha\in[0,1].
+\]
+\begin{itemize}
+  \item $D(t)\in[0,1]$, ma \textbf{$D(t)$ non è una probabilità}: è una decisione accumulata. $D$ è l'\textbf{evidenza accumulata} (es. per due classi basta $D\in[0,1]$, la probabilità della classe 1).
+  \item È un filtro IIR passa-basso del primo ordine: $D(t) = (1-\alpha)\sum_{k\ge0}\alpha^k\,\vect{pp}(t-k)$. I campioni passati pesano in modo \emph{esponenzialmente decrescente} e basta memorizzare il valore precedente.
+  \item \textbf{$\alpha$ grande} (es. 0,97): molto smussato, lento, stabile; \textbf{$\alpha$ piccolo}: reattivo ma rumoroso. Costante di tempo $\tau \approx \frac{\Delta t}{1-\alpha}$
+  (es. $\alpha=0{,}96$ a 16 Hz: $\tau\approx 0{,}0625/0{,}04 \approx \SI{1.6}{s}$).
+  \item All'inizio di ogni trial $D$ si \textbf{resetta} al valore neutro $1/N_c$ (0,5 con due classi).
+  \item Il comando si emette quando $D$ raggiunge una soglia (es. $D \ge 0{,}9$ per una classe, $D\le 0{,}1$ per l'altra).
+\end{itemize}
+\begin{attenzione}[due convenzioni per $\alpha$]
+Nelle slide compaiono entrambe le forme: $D(t)=\alpha D(t-1)+(1-\alpha)pp(t)$ e $D(t)=(1-\alpha)D(t-1)+\alpha\,pp(t)$. Nella prima $\alpha$ è il peso della \emph{memoria}, nella seconda quello del \emph{nuovo campione}.
+Ciò che conta è capire quale termine moltiplica il passato.
+\end{attenzione}
+
+\subsection{Limiti dell'exponential smoothing}
+Riscrivendo l'aggiornamento (convenzione della slide 12, $y_t = \alpha x_t + (1-\alpha)y_{t-1}$):
+\[
+\Delta y_t = y_t - y_{t-1} = \alpha\,(x_t - y_{t-1}):
+\]
+più è piccolo $x_t - y_{t-1}$, più è piccolo il passo. Conseguenze, con un classificatore che durante il compito dà probabilità vicine a 1:
+\begin{itemize}
+  \item \textbf{andamento esponenziale all'inizio} e \textbf{risposta lenta alla fine} (avvicinandosi a 1 i passi diventano minuscoli);
+  \item \textbf{non si sfrutta tutto l'intervallo} $[0,1]$;
+  \item \textbf{pochi campioni mal classificati} possono produrre grandi variazioni del segnale d'uscita.
+\end{itemize}
+Gli svantaggi principali, che motivano un framework diverso, sono:
+\begin{itemize}
+  \item \textbf{solo comandi discreti}: l'uscita serve solo a superare una soglia, non a un controllo continuo;
+  \item \textbf{difficoltà a restare sotto soglia durante il riposo}: a riposo il classificatore non dà 0,5, ma salta tra 0 e 1 (uscita bimodale).
+\end{itemize}
+Più in dettaglio:
+\begin{itemize}
+  \item \textbf{Non esiste uno stato di ``riposo''}: con due classi, se l'utente non fa nulla, $D$ va alla deriva verso l'una o l'altra soglia seguendo il rumore, e prima o poi parte un comando non voluto.
+  \item Prima di cambiare decisione bisogna ``disfare'' tutta l'evidenza accumulata nella direzione opposta: se $D$ è vicino a 0,85, passare all'altra classe richiede molto tempo.
+  \item Il reset a ogni trial presuppone un protocollo con trial; in uso libero (asincrono, auto-cadenzato) non c'è un istante naturale per il reset.
+\end{itemize}
+
+\section{Control framework basato su un sistema dinamico}\label{sec:dyn}
+\textbf{Obiettivi}: \emph{estendere l'intervallo di lavoro} (controllo continuo) e \emph{supportare l'intentional non-control} (INC).
+L'idea è \textbf{separare lo stato del sistema dall'uscita della BMI} e definire con cura la risposta del sistema.
+Tonin et al.\ (2020) modellano l'evidenza $y\in[0,1]$ come lo stato di un sistema dinamico guidato da due forze:
+\[
+\boxed{\;\Delta y_t = F_{free}(y_{t-1}) + F_{BMI}(x_t)\;},\qquad y_t = y_{t-1} + \Delta y_t,
+\]
+dove $x_t$ è la probabilità in uscita dal classificatore (classe 1) e $y_t\in[0,1]$ il segnale di controllo (eventualmente scalato da un passo di integrazione).
+Il supporto $[0,1]$ si divide in tre zone: \textbf{pushing} $[0;\,0{,}3]$ e $[0{,}7;\,1]$ (\emph{help in delivering}: vicino agli estremi il sistema aiuta a consegnare il comando) e
+\textbf{conservative} $[0{,}3;\,0{,}7]$ (\emph{avoiding oscillations}: al centro il sistema evita oscillazioni che porterebbero a comandi sbagliati).
+
+\subsection{Forza libera \texorpdfstring{$F_{free}$}{Ffree}}
+Descrive il comportamento del sistema \emph{in assenza} di input dall'utente e dipende \textbf{solo dallo stato corrente}: $F_{free}=f(y_t)$. Ricorda che in un sistema dinamico
+uno zero di $F$ con derivata positiva è un \emph{repulsore}, uno zero con derivata negativa un \emph{attrattore}. La sua forma ha:
+\begin{itemize}
+  \item \textbf{attrattori} (zeri stabili, $F'<0$) in $y=0$, $y=0{,}5$, $y=1$;
+  \item \textbf{repulsori} (zeri instabili, $F'>0$) intorno a $y\approx0{,}3$ e $y\approx0{,}7$.
+\end{itemize}
+Effetto: se l'evidenza sta vicino a 0,5 (indecisione), il sistema \textbf{torna al centro}, che è lo stato di riposo; se supera un repulsore, viene \textbf{tirato verso il comando} (0 o 1).
+Si può pensare a un \emph{potenziale} $U(y) = -\int F_{free}\,dy$ con tre ``valli'' (0; 0,5; 1) separate da due ``colline'' (circa 0,3 e 0,7): la pallina rotola verso la valle più vicina.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.55\textwidth,height=5cm,xlabel={$y$},ylabel={$F_{free}(y)$},xmin=0,xmax=1,ymin=-1.2,ymax=1.2,
+  axis lines=middle, every axis x label/.style={at={(current axis.right of origin)},anchor=west},
+  xtick={0,0.3,0.5,0.7,1},ytick=\empty, samples=200]
+\addplot[blue,thick,domain=0:1] {-270*x*(x-0.3)*(x-0.5)*(x-0.7)*(x-1)};
+\addplot[only marks,mark=*,green!50!black] coordinates {(0,0) (0.5,0) (1,0)};
+\addplot[only marks,mark=o,red,thick] coordinates {(0.3,0) (0.7,0)};
+\end{axis}
+\end{tikzpicture}
+\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[width=0.42\textwidth,height=5cm,xlabel={$x$},ylabel={$F_{BMI}(x)$},xmin=0,xmax=1,ymin=-1.2,ymax=1.2,
+  axis lines=middle, every axis x label/.style={at={(current axis.right of origin)},anchor=west},
+  xtick={0,0.3,0.5,0.7,1},ytick=\empty, samples=200]
+\addplot[orange,thick,domain=0:1] {7*(x-0.5)^3 + 0.25*(x-0.5)};
+\end{axis}
+\end{tikzpicture}
+
+\small{Forme qualitative: a sinistra $F_{free}$ (\textcolor{green!50!black}{$\bullet$} attrattori, \textcolor{red}{$\circ$} repulsori); a destra $F_{BMI}$.}
+\end{center}
+
+\subsection{Forza BMI \texorpdfstring{$F_{BMI}$}{FBMI}}
+Traduce l'uscita del classificatore in una spinta su $y$ e dipende \textbf{solo dall'uscita della BMI}: $F_{BMI}=f(x_t)$ (è una \emph{funzione di trasferimento}).
+\begin{itemize}
+  \item $x>0{,}5$ spinge verso 1, $x<0{,}5$ spinge verso 0;
+  \item forma \textbf{a cubica}: vicino a $x=0{,}5$ (classificatore incerto) la forza è quasi nulla, quindi il rumore non sposta lo stato;
+  probabilità molto confidenti (vicine a 0 o 1) producono una forza forte, capace di superare il repulsore.
+\end{itemize}
+I parametri delle forze (altezza delle barriere, guadagni, posizioni dei repulsori) si regolano per l'utente: barriere alte rendono il sistema più conservativo, basse più reattivo.
+
+\subsection{Intentional non-control (INC)}
+È il vantaggio principale. Quando l'utente \emph{non vuole} dare comandi (riposa, guarda la scena, parla), il classificatore produce probabilità intorno a 0,5 o oscillanti:
+$F_{BMI}$ è piccola e $F_{free}$ riporta lo stato a 0,5, quindi \textbf{nessun comando}. Con l'exponential smoothing invece la deriva produrrebbe falsi comandi.
+Inoltre il sistema non ha bisogno di reset: dopo un comando lo stato può essere riportato a 0,5 e l'attrattore centrale lo mantiene lì.
+
+\subsection{Comportamento a confronto (slide 21)}
+Stessa uscita del classificatore, soglia di consegna a 0,7:
+\begin{itemize}
+  \item \textbf{durante il compito} l'uscita è concentrata vicino a 1. L'exponential smoothing raggiunge la soglia in \SI{1.31}{s} e poi oscilla tra 0,8 e 0,95;
+  il controllo dinamico la raggiunge in \SI{1.12}{s} e si porta stabilmente a circa 1;
+  \item \textbf{durante il riposo} l'uscita è bimodale (picchi vicino a 0 e a 1, cioè il classificatore ``salta''). L'exponential smoothing supera la soglia più volte
+  (\SI{1.31}{s} e poi falsi comandi a 3,44; 6,69; 8,31; 16,4 s), mentre il controllo dinamico resta intorno a 0,5 e \textbf{non consegna alcun comando}.
+\end{itemize}
+
+\subsection{Risultati (Tonin et al., 2020)}
+\emph{The Role of the Control Framework for Continuous Teleoperation of a BMI-Driven Mobile Robot} (IEEE Trans.\ Robotics 36(1), 2020).
+\textbf{13 soggetti sani}, BMI MI a 2 classi (\emph{both hands} vs \emph{both feet}), teleoperazione di un robot mobile con due modalità di controllo, \textbf{discreta} e \textbf{continua}.
+Rispetto all'exponential smoothing, il nuovo framework garantisce:
+\begin{itemize}
+  \item \textbf{più precisione} nella navigazione ($p<0{,}05$);
+  \item \textbf{più accuratezza} nella navigazione ($p<0{,}05$);
+  \item una navigazione \textbf{più veloce}.
+\end{itemize}
+Messaggio della lezione: \textbf{il control framework ha un ruolo chiave nei dispositivi guidati da BMI}, a parità di decoder.
+Vedi anche Leeb et al., \emph{Towards Independence: A BCI Telepresence Robot for People With Severe Motor Disabilities}, Proc.\ IEEE 2015.
+
+\begin{libro}[collegamenti]
+\begin{itemize}
+  \item \sez{4.4.4} \textbf{Filtri bayesiani}: lo stato nascosto (l'intento) viene stimato ricorsivamente combinando un modello di transizione (\emph{predizione}) con la verosimiglianza della nuova osservazione (\emph{aggiornamento}).
+  L'exponential smoothing è una versione semplicissima di questa idea; il sistema dinamico aggiunge un \emph{modello di transizione} non banale ($F_{free}$).
+  \item \sez{9.1.3} \textbf{LF-ASD} (Mason \& Birch): un \emph{asynchronous switch} che distingue il controllo intenzionale dallo stato di riposo, cioè lo stesso problema dell'INC.
+  \item \sez{9.1.4} Nelle BCI SSVEP si richiedono più rilevazioni consecutive (es. 4) della stessa frequenza prima di emettere un comando: è una forma di accumulo dell'evidenza.
+\end{itemize}
+\end{libro}
+
+\begin{lab}[Run online nel dataset]
+Nella cartella \file{gdfs/} i file online hanno i suffissi \file{.ema} e \file{.dynamic}: le run online sono state acquisite con i due control framework,
+exponential moving average ed exponential smoothing contro sistema dinamico.
+Gli eventi 897 (hit) e 898 (miss) del dataset sono gli esiti dei trial: un trial è un hit se l'evidenza accumulata raggiunge la soglia della classe giusta.
+L'accuratezza \emph{per comando} calcolata da questi eventi è la \emph{command accuracy} del Capitolo~\ref{ch:L10}, in genere molto più alta della single-sample accuracy.
+\end{lab}
+
+\section{Riepilogo}
+\begin{itemize}
+  \item L'uscita grezza del classificatore è troppo rumorosa per controllare un dispositivo: serve accumulare l'evidenza.
+  \item Exponential smoothing: semplice ed efficace, ma non gestisce il riposo e richiede reset.
+  \item Sistema dinamico: forza libera (attrattori in 0; 0,5; 1) + forza BMI (cubica). Gestisce l'intentional non-control e non richiede reset.
+\end{itemize}

@@ -1,0 +1,65 @@
+\chapter{Recap of BMI processing}\label{ch:L08}
+
+\begin{riassunto}
+Traditional processing for evoked potentials (synchronous, trigger-based) compared with processing for motor imagery (asynchronous, continuous).
+\end{riassunto}
+
+\section{Traditional processing for evoked potentials}
+\textbf{Synchronous protocol}: an external stimulation is needed (visual, auditory, tactile); processing must know when the stimulus appears; features are often computed only in the stimulus window.
+\begin{enumerate}
+  \item \textbf{trigger-based analysis}: each stimulus marks an event;
+  \item \textbf{band-pass filters} at low frequencies (the slide typically indicates about 4--10 Hz; for ErrPs Ferrez \& Millán use 1--10 Hz), because ERPs are slow;
+  \item \textbf{spatial filters} (usually CAR);
+  \item \textbf{epoching}: from 0.5 s before the cue to 1, 2 or 3 s after; the pre-stimulus part serves as baseline;
+  \item \textbf{feature extraction}: usually peak amplitude and latency;
+  \item feature selection $\to$ model calibration / evaluation $\to$ evidence accumulation (e.g.\ averaging over several repetitions) $\to$ control signal.
+\end{enumerate}
+
+\section{Traditional processing for motor imagery}
+\textbf{Asynchronous protocol}: at each frame the available data are the ring buffer (e.g.\ 512 samples); everything must be done within 62.5 ms; processing is \emph{continuous}.
+\begin{enumerate}
+  \item \textbf{continuous} EEG analysis;
+  \item \textbf{spatial filters} (usually Laplacian);
+  \item computation of \textbf{power}: log band power or PSD;
+  \item \textbf{feature extraction}: usually frequency--channel pairs;
+  \item feature selection $\to$ calibration / evaluation $\to$ evidence accumulation $\to$ control signal.
+\end{enumerate}
+
+\section{Comparison}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}lXX}
+\toprule
+& Evoked potentials (P300, ErrP) & Motor imagery (SMR) \\
+\midrule
+Protocol & synchronous, trigger-driven & asynchronous, continuous \\
+Unit of analysis & epoch aligned to the stimulus & ring buffer window, at every frame \\
+Temporal filter & low band-pass ($\approx$1--10 Hz) & $\mu/\beta$ band-pass or 4--48 Hz PSD \\
+Spatial filter & CAR & Laplacian (or CSP) \\
+Features & amplitudes and latencies, waveform & power per channel--frequency pair \\
+Analysis & linear (averaging, shape) & non-linear (power, log) \\
+Evidence accumulation & averaging over $N$ repetitions & control framework (exp.\ smoothing, dynamical system) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{lab}[Where each block appears in the labs]
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Block & Lab \\
+\midrule
+loading GDF, events & \file{lab01} (\texttt{sload}), \file{lab02} (\texttt{h.EVENT}) \\
+run concatenation, per-sample labels & \file{lab03} (\texttt{loadRuns}, \texttt{labelEvents}: \texttt{Tk, Fk, Ak, CFk, Xk, Rk}) \\
+epoching / trials & \file{lab02}, \file{lab03} (\texttt{extractTrials}) \\
+Laplacian spatial filter & \file{hw1}, \file{hw2} (\texttt{s * lap}) \\
+band-pass + log band power & \file{lab04} \\
+ERD/ERS & \file{hw1} (band power), \file{hw2} (PSD) \\
+PSD / spectrogram & \file{hw2} (\texttt{proc\_spectrogram}, \texttt{proc\_pos2win}) \\
+features and selection (Fisher score) & \file{lab07} \\
+classification, control framework & later lectures (online runs \file{ema}/\file{dynamic} in \file{gdfs/}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\end{lab}

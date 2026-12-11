@@ -1,0 +1,251 @@
+\chapter{BMIs based on evoked activity}\label{ch:L05}
+
+\begin{riassunto}
+The pipeline of evoked BMIs (synchronous protocol); the P300 and the Donchin speller; error potentials (ErrP): types, shape, use to correct another BMI,
+as a monitoring signal and as a reward for reinforcement learning; the difficulties of using ErrPs.
+\end{riassunto}
+
+\section{Pipeline for evoked-potential BMIs}
+The pipeline is the generic one of Chapter~\ref{ch:L04} (buffering $\to$ detrend, spatial and time-frequency filtering $\to$ features $\to$ classification $\to$ control framework),
+with one substantial difference: the \textbf{protocol is synchronous}.
+\begin{itemize}
+  \item An \textbf{external stimulation} is needed to evoke the potential (visual, auditory, tactile).
+  \item The pipeline must \textbf{know when the stimulus appears}: each stimulus generates a \emph{trigger} marking time zero.
+  \item Feature processing is often \textbf{limited to the stimulus window}: only the epoch is analysed, i.e.\ the interval from shortly before to a few hundred ms after the stimulus.
+\end{itemize}
+
+\section{P300-based BMI}
+\subsection{The phenomenon}
+\begin{itemize}
+  \item A \textbf{rare} stimulus evokes a P300 component over the \textbf{central} scalp electrodes (Cz, CPz, Pz).
+  \item This is the \textbf{oddball paradigm}: among frequent, irrelevant stimuli a rare, relevant stimulus (the \emph{target}) appears from time to time.
+  \item The stimulus can be \textbf{visual} or \textbf{auditory}.
+  \item The P300 is a \textbf{positive peak about 300 ms} after the stimulus:
+  \begin{itemize}
+    \item its \textbf{latency} depends on the \emph{complexity} of the stimulus: the harder it is to recognize, the later the peak (up to 500--600 ms);
+    \item its \textbf{amplitude} depends on \emph{salience} and \emph{rarity}: the rarer and more relevant the stimulus, the larger the P300.
+  \end{itemize}
+\end{itemize}
+
+\begin{libro}[\sez{6.2.4}, \sez{9.1.4}]
+The P300 (or P3) is an \emph{event-related potential} evoked by a rare, unpredictable but relevant stimulus; its amplitude is directly proportional
+to relevance and inversely proportional to the probability of the stimulus. It is maximal over the parietal lobe. The exact generators are unknown: proposals include
+parietal cortex, cingulate gyrus, temporo-parietal cortex and limbic structures (hippocampus, amygdala).
+Other ERPs mentioned in the book are the \textbf{N100} (negativity about 100 ms after an unpredictable stimulus, fronto-central, followed by the P200) and the \textbf{N400}
+(negativity about 400 ms after semantically incongruent stimuli, for example a wrong word in a sentence), similar to ErrPs.
+\end{libro}
+
+\subsection{The Donchin speller}
+\begin{itemize}
+  \item Symbol matrix (e.g.\ $6\times6$); rows and columns flash in random order.
+  \item \textbf{Each flash is an epoch}. The user fixates the desired symbol and mentally counts how many times it flashes.
+  \item Only the flashes of the row and of the column containing the symbol are rare ``targets'' and generate a P300.
+  \item A single epoch is too noisy: the \textbf{decision is taken after $N$ repetitions} of the complete sequence. The epochs of each row and column are \textbf{averaged}
+  to obtain a clearly visible P300.
+  \item The row and the column with the strongest P300 response are chosen; their intersection is the symbol (e.g.\ column 3 and row 1 $\Rightarrow$ ``C'').
+\end{itemize}
+Why does averaging work? If epoch $k$ is $x_k(t) = s(t) + n_k(t)$, with $s$ phase-locked and $n_k$ zero-mean noise, independent across epochs, with variance $\sigma^2$, then
+\[
+\bar x(t) = \frac1N\sum_{k=1}^{N}x_k(t) = s(t) + \frac1N\sum_k n_k(t),\qquad \var\!\Big[\tfrac1N\textstyle\sum_k n_k\Big] = \frac{\sigma^2}{N}.
+\]
+The amplitude SNR improves as $\sqrt N$. The price is time: more repetitions give higher accuracy but fewer characters per minute (\emph{speed--accuracy trade-off}).
+
+\begin{libro}[\sez{9.1.4} -- Farwell \& Donchin (1988)]
+$6\times6$ matrix with the 26 letters and some commands; each row or column flash lasts \SI{100}{ms}, with an inter-flash interval of 500 or 125 ms.
+EEG from \textbf{Pz} referenced to linked mastoids; classifier, e.g.\ LDA. Four healthy subjects spelled ``BRAIN'' (with a BKSP key to correct).
+ITR up to \textbf{0.20 bit/s} at 95\% accuracy, about \textbf{2.3 characters/min}. Sellers, Kübler \& Donchin (2006) proposed for ALS patients a
+4-choice system (yes, no, pass, end) with auditory and/or visual stimuli: accuracies 63--80\%, with chance at 25\%.
+\end{libro}
+
+\subsection{Application examples}
+\begin{itemize}
+  \item \textbf{P300 BMI to drive humanoid robots} in a paediatric setting (Beraldo et al., IEEE SMC 2019): children select commands for a robot with a P300.
+  \item \textbf{Auditory P300 BMI} (Höhne et al., Frontiers 2011): acoustic stimuli differing in pitch and direction. An \emph{early discriminability} is observed on a frontal electrode (FC5)
+  and the actual P300 component on the central electrode (Cz). It is useful for patients who cannot control their gaze.
+\end{itemize}
+
+\subsection{Pipeline of a P300 BMI}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},b/.style={draw,rounded corners,fill=blue!6,minimum width=17mm,minimum height=6mm}]
+\foreach \x/\n in {0/1,2.6/2,6.2/N} {
+  \node[b] (ep\n) at (\x,0) {Epoch \n};
+  \node[b,below=3mm of ep\n] (pr\n) {Processing};
+  \node[b,below=3mm of pr\n] (fe\n) {Features};
+  \node[b,below=3mm of fe\n] (cl\n) {Classification};
+  \draw[-{Latex}] (ep\n)--(pr\n); \draw[-{Latex}] (pr\n)--(fe\n); \draw[-{Latex}] (fe\n)--(cl\n);
+  \draw[-{Latex}] (\x,0.9) node[above]{trigger} -- (ep\n);
+}
+\node at (4.4,-1.3) {\dots};
+\node[left=4mm of cl1,align=center] (mod) {pre-calibrated\\model};
+\draw[-{Latex}] (mod) -- (cl1);
+\node[below=5mm of clN,xshift=-30mm,draw,rounded corners,fill=green!8,align=center] (dec) {is there a P300? (probability)\\$\to$ decision};
+\draw[-{Latex}] (cl1) -- (dec); \draw[-{Latex}] (cl2) -- (dec); \draw[-{Latex}] (clN) -- (dec);
+\end{tikzpicture}
+\end{figure}
+\begin{itemize}
+  \item \textbf{Typical processing}: spatial filtering (CAR), temporal filtering (low-frequency band-pass, about 1--10 Hz), possibly normalization.
+  \item \textbf{Typical features}: peak amplitudes and latencies; or directly the samples of the downsampled epoch.
+  \item \textbf{Typical decision}: after $N$ repetitions, or when the accumulated probability for an option \textbf{exceeds a threshold} (e.g.\ in the slide, for 4 directions:
+  probabilities 0.2 / 0.7 / 0.2 / 0.9 $\Rightarrow$ the direction with the most probable P300 is chosen).
+\end{itemize}
+
+\section{BMI based on error potentials (ErrP)}
+\subsection{The phenomenon}
+\begin{itemize}
+  \item An \textbf{erroneous or unexpected} stimulus evokes an \emph{error-related potential}.
+  \item It is generated in the \textbf{anterior cingulate cortex} (ACC), which monitors conflicts and errors.
+  \item It is recorded on the \textbf{fronto-central} midline electrodes: Fz, FCz, Cz.
+  \item Shape: a \textbf{negativity} between about 80 and 250 ms (depending on the ErrP type), followed by a \textbf{large positivity} (Falkenstein et al., 2000).
+\end{itemize}
+
+\subsection{Four types of ErrP}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Type & When it appears \\
+\midrule
+\textbf{Response ErrP} & after a wrong motor action (e.g.\ pressing the wrong key) \\
+\textbf{Feedback ErrP} & after a choice, when the feedback indicates it was wrong \\
+\textbf{Observation ErrP} & when watching another person (or an agent) make a mistake \\
+\textbf{Interaction ErrP} & when interacting with a BMI: the user \emph{intends} ``turn left'' but the BMI \emph{decides} ``turn right'' and the device executes the error \\
+\bottomrule
+\end{tabularx}
+\end{center}
+In BMIs the \textbf{interaction ErrP} is the most relevant (Ferrez \& Millán, 2008).
+
+\subsection{Shape of the interaction ErrP}
+Looking at the \emph{error $-$ correct} difference at FCz one sees:
+\begin{enumerate}
+  \item a first negative peak around 200 ms;
+  \item a first positive peak around 320 ms;
+  \item a second negative peak around 400 ms;
+  \item a second positive peak around 600 ms.
+\end{enumerate}
+The activity is centred on \textbf{FCz} but \textbf{spreads to neighbouring electrodes}. Electrodes are chosen by looking at the topographic maps, for example of the first positive peak.
+
+\begin{libro}[\sez{9.1.6} Error potentials in BCIs]
+Buttfield, Millán et al.\ (2006): three subjects move a robot left or right with the keyboard, but the system deliberately errs in 20\% of the cases, simulating a noisy BCI.
+EEG from Cz and Fz, \textbf{1--10 Hz} band-pass, Gaussian mixture classifier on a \textbf{50--650 ms} window after the feedback, 10-fold cross-validation:
+79.9\% of the errors and 82.4\% of the correct trials recognized in a \emph{single trial}. Rao concludes that ``a study combining ErrP detection with a working BCI
+remains to be done'': this is exactly what the following slides show (Ferrez \& Millán, 2008).
+\end{libro}
+
+\subsection{Error or surprise?}
+Is the ErrP just a P300 (the erroneous stimulus is rare)?
+\begin{itemize}
+  \item In the \textbf{oddball paradigm} (P300) the rare stimulus is interspersed among frequent stimuli; the main components are N200 and P300.
+  \item Ferrez \& Millán recorded with an \textbf{error rate of 50\%}, where the error is no longer rare: the ErrP is \textbf{still present}, but with
+  \textbf{smaller amplitude} (inversely proportional to the error rate).
+\end{itemize}
+Conclusion: the ErrP certainly contains a P300 component (surprise), but not only that: there is also a component related to the error itself.
+
+\subsection{Pipeline of a BMI with ErrP}
+\begin{enumerate}
+  \item An SMR BMI (motor imagery) sends a command and the event is \textbf{stored} (trigger).
+  \item On the epoch following the command, processing is applied (spatial and temporal filtering, normalization) and features are extracted (peak amplitudes and latencies).
+  \item The classifier estimates the probability that \emph{there is an ErrP}.
+  \item \textbf{Yes} $\Rightarrow$ the command is corrected (cancelled or reversed); \textbf{no} $\Rightarrow$ nothing is done.
+\end{enumerate}
+
+\subsection{Using ErrPs to correct another BMI (Ferrez \& Millán, 2008)}
+Setup: two naïve subjects, two days, motor imagery to control a green square; 20 series in 4 groups.
+Recognition on a 150 ms window (\textbf{250--400 ms} after the feedback), \textbf{CAR} spatial filter, \textbf{1--10 Hz} band-pass.
+
+\begin{center}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+\multicolumn{2}{l}{Subject 1} & I & II & III & IV & Mean & SD \\
+\midrule
+\multirow{2}{*}{ErrP detection} & Error [\%] & 74.8 & 83.7 & 76.1 & 67.5 & 75.5 & 6.6 \\
+ & Correct [\%] & 88.3 & 82.1 & 91.1 & 81.6 & 85.8 & 4.7 \\
+\midrule
+\multirow{2}{*}{MI BMI without ErrP} & Error rate [\%] & 33.0 & 27.5 & 34.3 & 39.0 & 33.5 & 4.7 \\
+ & Rejection rate [\%] & 0 & 0 & 0 & 0 & 0 & 0 \\
+\midrule
+\multirow{2}{*}{MI BMI with ErrP} & Error rate [\%] & 8.3 & 4.5 & 8.2 & 12.7 & 8.4 & 3.4 \\
+ & Rejection rate [\%] & 32.5 & 36.0 & 32.0 & 37.6 & 34.5 & 2.7 \\
+\midrule
+\multirow{3}{*}{Performance} & Initial BpT & 0.09 & 0.15 & 0.07 & 0.04 & 0.09 & 0.05 \\
+ & Final BpT & 0.31 & 0.41 & 0.32 & 0.17 & 0.30 & 0.10 \\
+ & Increase [\%] & 244 & 173 & 357 & 325 & 275 & 83 \\
+\bottomrule
+\end{tabular}
+\end{center}
+How to read the table:
+\begin{itemize}
+  \item the ErrP detector recognizes 75.5\% of the errors and 85.8\% of the correct trials;
+  \item without ErrP the MI BMI is wrong 33.5\% of the time;
+  \item with the ErrP, the commands in which an error is detected are \textbf{rejected}, i.e.\ not executed. The error rate drops to 8.4\%, at the cost of rejecting 34.5\% of the commands;
+  \item \textbf{BpT} (\emph{bits per trial}) measures the information transmitted per trial (see ITR, Chapter~\ref{ch:L10}). Even though many commands are rejected, removing errors raises
+  the bits per trial from 0.09 to 0.30 (+275\%): a wrong command \emph{removes} information, because it must then be corrected, much more than an unexecuted command does.
+\end{itemize}
+
+\subsection{ErrP as a monitoring signal}
+The roles can be reversed: the \textbf{commands are given by an autonomous controller} and the user \textbf{only observes} the system's behaviour
+(Chavarriaga \& Millán, IEEE TNSRE 2010). When the device goes in a direction different from the expected one an ErrP appears, and the system corrects itself.
+
+\subsection{Human-in-the-loop: semi-autonomous systems}
+The user acts as a \textbf{critic} of the intelligent system's performance. The monitoring signals extracted from the EEG can be used to:
+\begin{itemize}
+  \item \textbf{correct} wrong actions, or
+  \item \textbf{learn} how to solve the task.
+\end{itemize}
+Perrin et al.\ (Robotics and Autonomous Systems, 2010): a robot navigates an environment with \emph{decision points} (junctions); at each junction it proposes a direction
+and the user's ErrP indicates whether the proposal is wrong. Compared with random choice, the ErrP-guided path comes very close to the \emph{shortest path}.
+
+\subsection{Human-in-the-loop: learning from ErrPs}
+Iturrate et al.\ (Scientific Reports, 2015): the neuroprosthesis learns \textbf{control policies} from the user's ErrPs with \textbf{reinforcement learning}.
+\begin{itemize}
+  \item For each state $s$ and action $a$ the value $Q(s,a)$ of the action is estimated, using the ErrP as a \textbf{reward}: an ErrP means a negative reward.
+  \item A possible update rule (Q-learning) is
+  \[
+  Q(s,a) \leftarrow Q(s,a) + \eta\Big[r + \gamma\max_{a'}Q(s',a') - Q(s,a)\Big],\qquad
+  r = \begin{cases}-1 & \text{if an ErrP is detected}\\ +1 & \text{otherwise}\end{cases}
+  \]
+  \item As the number of trials grows, the $Q$ of the optimal action increases and those of the other actions decrease, even with an imperfect ErrP decoder (accuracy around 70--80\%).
+\end{itemize}
+The user does not have to control every movement, only ``judge'' it. It is an alternative paradigm to direct control of neuroprostheses.
+
+\begin{libro}[\sez{9.1.7} -- coadaptive BCIs with reinforcement learning]
+DiGiovanna, Sanchez, Principe et al.\ (2009) proposed a BCI in which an RL agent maps brain signals and device state into actions, guided by rewards tied to task success.
+User and BCI are coupled by the same reward function and adapt together: in three rats, control of a 3D prosthetic arm stayed above chance for 6--10 days.
+\end{libro}
+
+\section{The difficulties of ErrPs}
+\begin{itemize}
+  \item In \textbf{evaluation} one cannot average over several repetitions to see the ErrP (as is done with the P300): it would contradict the nature and purpose of an ErrP BMI,
+  which must recognize \emph{that} error, now. \emph{Single-trial} classification is needed.
+  \item In \textbf{calibration} a model of the signal is still needed, and the protocol must be designed carefully: how many errors? how to make them unexpected?
+  Too many errors reduce the amplitude (see ``error or surprise''); too few give few examples to train the classifier.
+  \item Epoch \textbf{alignment} is often more complex:
+  \begin{itemize}
+    \item the stimulus is not generated by the system itself, it is something external;
+    \item with real devices (e.g.\ a wheelchair) it is not easy to know \emph{when} the user perceives the error. After a turn command the angular velocity grows gradually
+    and the user notices the wrong turn after an unknown delay ($D_1$, $D_2$ in the slide), which can vary from trial to trial.
+  \end{itemize}
+\end{itemize}
+
+\section{Summary}
+BMIs based on evoked potentials:
+\begin{itemize}
+  \item require an external visual or auditory stimulation (e.g.\ P300);
+  \item are \textbf{phase- and time-locked};
+  \item have a \textbf{well-defined shape}, stable even across trials and days;
+  \item are analysed with \textbf{linear} methods that model the shape (peaks, latencies);
+  \item are \textbf{synchronous} with the stimulus (P300) or with the event (ErrP);
+  \item are used both for \textbf{control} (P300) and for \textbf{monitoring and correction} (ErrP);
+  \item ErrPs pose specific problems during BMI use.
+\end{itemize}
+
+\begin{lab}[Epoching and averaging: Lab02--Lab03]
+The lab dataset is motor imagery, not evoked, but the basic operations of an evoked BMI are the same.
+\begin{itemize}
+  \item \textbf{Trigger}: \texttt{h.EVENT.POS} (start sample), \texttt{h.EVENT.TYP} (code), \texttt{h.EVENT.DUR} (duration). In a P300 BMI there would be one event per flash.
+  \item \textbf{Epoching}: \texttt{extractTrials} cuts the trials aligning them to the event, producing $[\text{samples}\times\text{channels}\times\text{trials}]$.
+  Since event durations vary by a few samples ($\le\SI{10}{ms}$), trials are cut to the minimum length (\texttt{MaxLengthDiff = 5}).
+  \item \textbf{Synchronous averaging}: \texttt{cueAverage} averages the trials per class. For an ERP this operation would reveal the response; for MI it does not (Chapter~\ref{ch:L03}).
+\end{itemize}
+\end{lab}

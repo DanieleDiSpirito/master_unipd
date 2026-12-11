@@ -1,0 +1,326 @@
+\chapter{Introduzione alle Brain-Machine Interface}\label{ch:L01}
+
+\begin{riassunto}
+Che cos'è una BMI e perché serve; i ``parenti'' delle BMI (neuroprotesi periferiche, deep brain stimulation, neurofeedback);
+il ciclo chiuso della BMI; le tecniche di registrazione; BMI evocate e self-paced; il robot nel ciclo e lo \emph{shared control};
+il \emph{mutual learning} e la Cybathlon.
+\end{riassunto}
+
+\section{Dove siamo: aspettative e realtà}
+Il cinema (es. \emph{Avatar}, \emph{Matrix}, \emph{Pacific Rim}) presenta le BMI come interfacce perfette, bidirezionali, che leggono
+pensieri complessi senza addestramento. La realtà è più modesta: oggi una BMI non invasiva decodifica in modo affidabile
+\emph{poche classi} (tipicamente 2--3) di stati mentali ben definiti, con accuratezze tra 70\% e 95\% e frequenze di
+decisione dell'ordine di un comando ogni pochi secondi.
+
+Ogni BMI si scompone in tre blocchi, che organizzano tutto il corso:
+\begin{enumerate}
+  \item \textbf{Acquisition}: registrare l'attività cerebrale (EEG, ECoG, array intracorticali, \dots);
+  \item \textbf{Decoding}: estrarre dal segnale l'intenzione dell'utente (signal processing + machine learning);
+  \item \textbf{Control}: trasformare l'uscita del decoder in un comando utile per un dispositivo (cursore, speller, robot, carrozzina).
+\end{enumerate}
+
+\section{Motivazioni}
+Le BMI nascono soprattutto per persone che hanno perso, del tutto o in parte, la capacità di muoversi o di comunicare:
+\begin{itemize}
+  \item \textbf{ictus} (stroke): lesione vascolare, spesso emiparesi; la BMI serve sia come sostituto sia come strumento di riabilitazione;
+  \item \textbf{trauma cranico} (traumatic brain injury);
+  \item \textbf{lesione del midollo spinale} (spinal cord injury): la corteccia motoria è intatta ma il segnale non raggiunge i muscoli (paraplegia/tetraplegia);
+  \item \textbf{amputazione};
+  \item \textbf{sclerosi laterale amiotrofica} (SLA/ALS): malattia neurodegenerativa dei motoneuroni che può portare alla sindrome \emph{locked-in}, in cui la BMI può essere l'unico canale di comunicazione;
+  \item \textbf{paralisi cerebrale}.
+\end{itemize}
+
+\section{La promessa delle BMI}
+Una BMI fa due cose: (i) \textbf{decodifica l'intenzione} dell'utente dall'attività neurale e (ii) \textbf{esegue}
+questa intenzione tramite un dispositivo esterno. La definizione classica è:
+
+\begin{definizione}[Wolpaw et al., 2000]
+``Le BCI forniscono ai loro utenti canali di comunicazione e controllo che \emph{non dipendono dalle normali vie di uscita del cervello},
+cioè nervi periferici e muscoli.''
+\end{definizione}
+
+La definizione esclude i sistemi che usano segnali muscolari (EMG, movimenti oculari): un sistema guidato dallo sguardo
+non è una BMI, anche se usa una telecamera puntata sugli occhi.
+
+\begin{libro}[Cap.\,1, Fig.\,1.1]
+Rao scompone una BCI generica in sei stadi: (1) \emph{brain recording}, invasivo o non invasivo;
+(2) \emph{signal processing}: pre-processing (es. filtraggio passa-banda), riduzione degli artefatti ed estrazione di feature;
+(3) \emph{pattern recognition e machine learning}, che genera il segnale di controllo;
+(4) \emph{sensory feedback}: l'azione del dispositivo cambia l'ambiente e l'utente lo vede, lo sente o lo percepisce;
+(5) \emph{signal processing per la stimolazione} e (6) \emph{brain stimulation}, per le BCI che scrivono nel cervello oltre a leggerlo.
+Le origini risalgono agli anni '60: Delgado (lo \emph{stimoceiver}, con cui fermò un toro stimolando il nucleo caudato),
+Fetz (1969: una scimmia impara a controllare l'ago di un galvanometro modulando la scarica di \emph{un singolo neurone}, vedi Capitolo~\ref{ch:L02})
+e Vidal (1973: prima BCI con EEG e potenziali evocati visivi).
+\end{libro}
+
+\section{Un passo indietro: tecnologie ``vicine'' alle BMI}
+
+\subsection{Neuroprotesi periferiche e reinnervazione muscolare mirata (TMR)}
+Una persona con un'amputazione ha ancora la corteccia motoria e i nervi periferici del moncone intatti; mancano i muscoli bersaglio.
+L'idea di Kuiken et al.\ (Lancet, 2007) è usare il \emph{nervo residuo}, non il cervello:
+\begin{itemize}
+  \item i nervi del braccio amputato (ulnare, mediano, muscolocutaneo, radiale) vengono \textbf{reinnervati chirurgicamente} su segmenti di un muscolo intatto, tipicamente il grande pettorale;
+  \item quando il paziente pensa ``chiudi la mano'', il segmento di pettorale innervato dal mediano/ulnare si contrae: l'EMG di superficie sul torace diventa un segnale di controllo per la protesi mioelettrica;
+  \item con la \textbf{reinnervazione sensoriale} anche i nervi cutanei vengono deviati sulla pelle del torace: toccare il torace viene percepito come un tocco sulle dita della mano mancante. Il ciclo si chiude con un feedback sensoriale.
+\end{itemize}
+Lo schema di elaborazione è già quello di una BMI: \emph{data acquisition} (elettrodi EMG sul torace) $\rightarrow$
+\emph{sources association} (quale gruppo di segnali corrisponde a quale dito/movimento: identificazione delle feature)
+$\rightarrow$ \emph{activation detection} (riconoscere quando un movimento è richiesto).
+
+\begin{libro}[\sez{8.2.2} Targeted Muscle Reinnervation]
+Nel caso descritto da Kuiken, tre mesi dopo l'intervento la paziente sentiva il pettorale contrarsi quando pensava di chiudere la mano;
+dopo sei mesi l'EMG mostrava pattern distinti per movimenti immaginati diversi. Toccando il torace percepiva temperatura, pressione e vibrazione
+su dita e palmo della mano mancante. Dopo sette settimane di training con una protesi motorizzata (gomito, polso, mano) riusciva a muovere
+mano, polso e gomito \emph{simultaneamente}, quasi quattro volte più velocemente che con una protesi convenzionale, e la usava 4--5 ore al giorno.
+Il limite delle protesi mioelettriche classiche è che usano muscoli integri (es. bicipite/tricipite) che servono anche ad altro,
+quindi i canali di controllo sono pochi.
+\end{libro}
+
+\subsection{Deep Brain Stimulation (DBS)}
+La DBS è un'interfaccia che \emph{scrive} nel cervello invece di leggerlo: elettrodi impiantati in profondità
+collegati a un \emph{pacemaker} sottocutaneo forniscono una stimolazione elettrica continua, che può avere effetto inibitorio o eccitatorio
+sui circuiti bersaglio. È l'applicazione clinica più diffusa (con l'impianto cocleare) di un'interfaccia neurale.
+
+\begin{libro}[\sez{10.2.1} Deep Brain Stimulation]
+Un sistema DBS ha tre componenti, tutti impiantati: (1) il \emph{lead}, un filo isolato che termina con (tipicamente) quattro elettrodi
+di platino; (2) il \emph{pulse generator} a batteria, sotto la pelle vicino alla clavicola; (3) il cavo di connessione che scende lungo il collo.
+Per il Parkinson (tremore, rigidità, bradicinesia, acinesia) il lead va nel \textbf{nucleo subtalamico} o nel \textbf{globo pallido}
+(gangli della base); per il dolore cronico si stimolano talamo o ipotalamo. La frequenza è fissa e regolata dal neurologo sul paziente.
+Rischi: infezioni, emorragie, effetti collaterali (allucinazioni, comportamenti compulsivi, deficit cognitivi), in parte perché non si sa
+ancora bene \emph{come} la DBS modifichi i circuiti. Rao indica come sviluppo futuro la stimolazione a \textbf{ciclo chiuso}, cioè guidata
+dall'attività registrata.
+\end{libro}
+
+\subsection{Neurofeedback (NFB)}
+Nel neurofeedback il segnale EEG grezzo viene scomposto in bande (\(\delta/\theta\), \(\alpha\), \(\beta\)) e la potenza in una banda
+viene mostrata in tempo reale al soggetto, per esempio come altezza di una barra o velocità di un oggetto. Il soggetto impara, per tentativi,
+a portare la potenza nella direzione richiesta (es. aumentare l'ampiezza \(\alpha\) per rilassarsi).
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{XX}
+\toprule
+\textbf{Somiglianze} & \\
+\midrule
+\multicolumn{2}{l}{\textbullet\ BMI e NFB permettono entrambi di controllare l'attività cerebrale in un \emph{ciclo chiuso}} \\
+\multicolumn{2}{l}{\textbullet\ entrambi possono indurre \emph{plasticità}} \\
+\midrule
+\textbf{Neurofeedback} & \textbf{BMI} \\
+\midrule
+è uno \emph{specchio} dell'attività in tempo reale (una feature, mappata direttamente) &
+\emph{interpreta} l'attività con un'analisi multivariata (molte feature, decoder appreso) \\
+interazione \emph{unidirezionale}: è solo il soggetto che si adatta alla macchina &
+interazione \emph{bidirezionale}: soggetto e macchina imparano l'uno dall'altra \\
+\bottomrule
+\end{tabularx}
+\caption{Neurofeedback e BMI a confronto.}
+\end{table}
+
+\section{Il ciclo chiuso della BMI}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=7mm and 6mm, every node/.style={font=\small},
+  box/.style={draw,rounded corners,fill=blue!6,minimum height=8mm,align=center}]
+\node[box] (acq) {acquisition};
+\node[box,right=of acq] (fe) {features\\extraction};
+\node[box,right=of fe] (cl) {classification};
+\node[box,right=of cl] (dev) {AT devices\\(robot, speller, \dots)};
+\node[box,below=14mm of fe,xshift=12mm,fill=orange!10] (user) {user};
+\draw[-{Latex}] (acq) -- (fe);
+\draw[-{Latex}] (fe) -- (cl);
+\draw[-{Latex}] (cl) -- (dev);
+\draw[-{Latex}] (dev) |- node[pos=0.75,below]{feedback} (user);
+\draw[-{Latex}] (user) -| (acq);
+\node[above=2mm of fe,font=\footnotesize,text=gray] {signal processing \quad machine learning};
+\node[below=1mm of user,font=\footnotesize,text=gray] {mutual interaction};
+\end{tikzpicture}
+\caption{Il ciclo chiuso: l'utente vede l'effetto dei propri comandi e adatta la propria attività cerebrale.}
+\end{figure}
+La slide aggiunge ai blocchi le discipline coinvolte:
+\begin{itemize}
+  \item \textbf{acquisizione}: invasiva (ECoG, MUA, \emph{multi-unit activity}) o non invasiva (EEG, fMRI);
+  \item \textbf{signal processing}, estrazione di feature, \textbf{machine learning}, classificazione;
+  \item \textbf{control theories} e \textbf{decision making}: come accumulare l'evidenza e quando emettere un comando (Capitolo~\ref{ch:L11});
+  \item \textbf{robotic intelligence}: il dispositivo non è passivo, ha sensori e autonomia (\emph{shared control});
+  \item due famiglie di paradigmi: \textbf{ERP} (potenziali evocati: P300, ErrP) e \textbf{self-paced} (MI, \emph{motor imagery}; CVSA, \emph{covert visuospatial attention});
+  \item \textbf{mutual interaction}: utente e macchina si adattano reciprocamente.
+\end{itemize}
+
+\section{Applicazioni}
+\begin{itemize}
+  \item \textbf{Comunicazione e controllo}: speller, cursori, menu, navigazione web, domotica.
+  \item \textbf{Sostituzione motoria}: protesi, carrozzine, robot di telepresenza: la BMI sostituisce una funzione persa.
+  \item \textbf{Recupero motorio} (riabilitazione): la BMI, accoppiata a ortesi o FES (\emph{functional electrical stimulation}), promuove la plasticità per recuperare la funzione, ad esempio dopo un ictus.
+  \item \textbf{Intrattenimento}: giochi, arte, applicazioni per soggetti sani.
+\end{itemize}
+
+\begin{libro}[\sez{12.1.4}--\sez{12.1.6}]
+In riabilitazione la BMI chiude un ciclo di \emph{neurofeedback} che converte i segnali cerebrali in movimenti di un dispositivo riabilitativo:
+il paziente impara a produrre l'attività neurale ``giusta'' e il recupero accelera. Per la comunicazione (SLA, \emph{locked-in}) si usano cursori
+su menu annidati (controllati da ritmi oscillatori o SCP) oppure speller P300. Per le carrozzine si possono selezionare comandi di alto livello
+(``vai in cucina'') con una BMI sincrona e lasciare l'esecuzione all'autonomia della carrozzina, oppure usare lo \emph{shared control} (sotto).
+\end{libro}
+
+\section{Tecniche di registrazione}
+\subsection{BMI invasive}
+Gli esempi storici (dettagli nel Capitolo~\ref{ch:L02}):
+\begin{itemize}
+  \item Lebedev \& Nicolelis (TINS, 2006): scimmie che controllano bracci robotici con l'attività di popolazioni di neuroni corticali;
+  \item il gruppo di A.\ Schwartz (Pittsburgh): scimmia che si autoalimenta con un braccio robotico a 4 gradi di libertà più pinza (Velliste et al., Nature 2008);
+  \item Hochberg et al.\ (Nature, 2012): persone tetraplegiche con un array BrainGate impiantato in M1 controllano un braccio robotico per afferrare oggetti; una partecipante beve un caffè da sola per la prima volta in 15 anni.
+\end{itemize}
+
+\subsection{BMI non invasive}
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{lXccc}
+\toprule
+Tecnica & Cosa misura & Ris. spaziale & Ris. temporale & Usabilità \\
+\midrule
+fMRI & flusso sanguigno: segnale BOLD (\emph{blood oxygen level dependent}) & alta (1--3 mm) & bassa (s) & bassa \\
+fNIRS & assorbimento di luce infrarossa da [HbO$_2$] e [Hb] & media & bassa (s) & media \\
+MEG & campo magnetico prodotto dalle correnti neurali (SQUID) & alta & alta (ms) & bassa \\
+EEG & potenziale elettrico di popolazioni di neuroni sullo scalpo & bassa (cm) & alta (ms) & alta, basso costo \\
+\bottomrule
+\end{tabularx}
+\caption{Tecniche non invasive (slide 28--31). Per la fNIRS la slide parla di ``alta'' risoluzione spaziale; il libro la colloca sotto la fMRI.}
+\end{table}
+
+\begin{libro}[\sez{3.1.2} Noninvasive techniques]
+\begin{itemize}
+  \item \textbf{fMRI}: quando i neuroni si attivano consumano più ossigeno; i capillari si dilatano e arriva sangue ossigenato.
+  L'emoglobina deossigenata è più magnetica di quella ossigenata, e questa differenza genera il segnale BOLD.
+  La risposta emodinamica compare dopo alcune centinaia di ms, ha il picco a \textbf{3--6 s} e torna alla baseline in circa 20 s:
+  per questo la fMRI permette solo un controllo lento, di alto livello. Vantaggio: vede anche le strutture profonde (gangli della base, cerebello, ippocampo).
+  \item \textbf{fNIR}: emettitori e rivelatori (\emph{optodi}) sullo scalpo; la luce infrarossa penetra qualche centimetro e viene assorbita diversamente secondo
+  l'ossigenazione. È portatile ed economica e soffre poco degli artefatti muscolari, ma vede solo la corteccia superficiale.
+  \item \textbf{MEG}: misura il campo magnetico ortogonale alle correnti dendritiche; è sensibile alle correnti \emph{tangenziali} allo scalpo (solchi),
+  mentre l'EEG è sensibile a quelle \emph{radiali} (giri). Il campo magnetico non è distorto da cranio e scalpo: migliore localizzazione dell'EEG.
+  Richiede SQUID superconduttivi e una stanza schermata magneticamente, quindi è costosa e non portatile.
+  \item \textbf{EEG}: somma dei potenziali post-sinaptici di migliaia di neuroni orientati radialmente. I tessuti tra corteccia ed elettrodo (meningi, liquor,
+  cranio, scalpo) fanno da \emph{conduttore di volume} e da filtro passa-basso spaziale: la risoluzione spaziale è dell'ordine del cm$^2$.
+  Le ampiezze sono di decine di $\mu$V e servono amplificatori differenziali (guadagno $10^3$--$10^5$).
+  Le posizioni degli elettrodi seguono il \textbf{sistema internazionale 10--20}: le distanze nasion--inion e tra le mastoidi sono divise in intervalli del 10\% e del 20\%;
+  le lettere indicano la regione (Fp frontopolare, F frontale, C centrale, P parietale, O occipitale, T temporale), i numeri dispari stanno a sinistra, i pari a destra, ``z'' sulla linea mediana.
+  Frequenze di campionamento tipiche per BCI: \SIrange{256}{1000}{Hz}.
+\end{itemize}
+\end{libro}
+
+Secondo Mason et al.\ (Annals of Biomedical Engineering, 2007) l'\textbf{83\%} degli studi BMI usa l'EEG, il 12\% elettrodi impiantati, il 5\% ECoG e meno dell'1\% la NIRS.
+L'EEG domina perché è economico, portatile e non richiede chirurgia, nonostante la bassa risoluzione spaziale.
+
+\section{BMI basate su EEG: evocate e self-paced}
+Le BMI EEG si dividono in due famiglie.
+\begin{itemize}
+  \item \textbf{BMI evocate} (sincrone): ogni stimolazione esogena (visiva, uditiva, somatosensoriale) produce una risposta cerebrale, il \emph{potenziale evocato}.
+  La BMI presenta gli stimoli e cerca la risposta a quello a cui l'utente presta attenzione.
+  \item \textbf{BMI self-paced} (asincrone): l'utente modula volontariamente le proprie oscillazioni cerebrali, per esempio i ritmi sensorimotori con l'immaginazione motoria,
+  quando vuole e senza stimolo esterno.
+\end{itemize}
+
+\begin{libro}[\sez{9.1}]
+Rao chiama le BCI self-paced anche \emph{asynchronous}: il soggetto può iniziare il controllo in qualsiasi momento. Richiedono un periodo di addestramento.
+Le BCI \emph{stimulus-based} o \emph{synchronous} sono più facili, perché non servono settimane di training e anche i soggetti naïve raggiungono accuratezze alte, ma il controllo
+non parte dall'utente: è legato agli stimoli presentati dal sistema.
+\end{libro}
+
+\subsection{SSVEP (Steady-State Visual Evoked Potentials)}
+\begin{itemize}
+  \item Più stimoli visivi lampeggiano a frequenze diverse (es. \SI{10}{Hz} e \SI{12}{Hz}), uno per ogni comando.
+  \item Se l'utente guarda lo stimolo a \(f_1\), la corteccia visiva (regioni \textbf{occipito-parietali}) oscilla a \(f_1\) e alle sue armoniche.
+  \item L'analisi si basa sulla \textbf{rappresentazione retinotopica} dello stimolo e sulla \textbf{risposta in frequenza} della corteccia occipitale:
+  basta cercare il picco nello spettro (FFT) del segnale occipitale.
+\end{itemize}
+
+\begin{libro}[\sez{9.1.4} SSVEP]
+Nello studio di Cheng, Gao et al.\ (2002), una tastiera telefonica con 13 pulsanti lampeggianti tra 6 e 14 Hz, gli elettrodi erano O1/O2 con le mastoidi come riferimento
+e una FFT ogni 0,3 s. La feature era la somma dell'ampiezza alla frequenza di stimolazione e alla sua seconda armonica, con soglia pari al doppio dell'ampiezza
+media tra 4 e 35 Hz. Si sceglieva un tasto solo se la stessa frequenza veniva rilevata 4 volte di fila (una forma di accumulo di evidenza, vedi Capitolo~\ref{ch:L11}).
+Si escludevano le frequenze vicine al picco $\alpha$ del soggetto, per evitare falsi positivi. ITR media 27 bit/min (fino a 55,7); in uno studio successivo 48 target e 68 bit/min.
+Le SSVEP danno l'ITR più alta tra le BCI non invasive, ma fissare a lungo stimoli lampeggianti è faticoso.
+\end{libro}
+
+\subsection{P300}
+\begin{itemize}
+  \item Stimolazione esogena visiva o uditiva secondo il \textbf{paradigma oddball}: tra molti stimoli frequenti (\emph{non-target}) compare raramente uno stimolo \emph{target}.
+  \item Lo stimolo raro e rilevante evoca una deflessione positiva \textbf{circa 300 ms} dopo lo stimolo (processo cognitivo di riconoscimento).
+  \item È \textbf{time-locked} allo stimolo e si registra sugli elettrodi della linea mediana (Fz, FCz, Cz; massima su Cz--Pz).
+  \item L'analisi si basa sulla \textbf{forma} del segnale e sulla sua \textbf{latenza}; poiché il singolo trial è rumoroso si fa la \textbf{media su più epoche}.
+\end{itemize}
+L'applicazione più nota è lo \textbf{speller P300} (Farwell \& Donchin, 1988): una matrice di lettere in cui righe e colonne si illuminano in ordine casuale (Capitolo~\ref{ch:L05}).
+
+\subsection{Rappresentazione sensorimotoria, ERD/ERS e immaginazione motoria}
+La corteccia motoria (giro precentrale) e somatosensoriale (giro postcentrale) contengono una mappa somatotopica del corpo, l'\textbf{homunculus}:
+mani e viso occupano aree molto ampie, i piedi sono sulla linea mediana, all'interno della scissura interemisferica.
+Quando si esegue o si immagina un movimento, i ritmi della zona corrispondente cambiano potenza:
+\begin{itemize}
+  \item \textbf{ERD} (\emph{event-related desynchronization}): calo di potenza;
+  \item \textbf{ERS} (\emph{event-related synchronization}): aumento di potenza.
+\end{itemize}
+Esempio della slide: l'immaginazione della mano sinistra o destra produce ERD nella banda 9--13 Hz sull'emisfero \emph{controlaterale};
+l'immaginazione dei piedi produce un ERS nella banda 18--23 Hz.
+Il Capitolo~\ref{ch:L06} è dedicato a questi fenomeni.
+
+Applicazioni mostrate a lezione: \textbf{speller basato su SMR} (si seleziona una lettera con una sequenza di scelte binarie) e
+\textbf{ortesi della mano controllata da SMR}.
+
+\begin{libro}[\sez{9.1.1} -- ortesi della mano (Pfurtscheller, Guger et al., 2000)]
+Un paziente tetraplegico senza presa della mano imparò in alcuni mesi a controllare un'ortesi elettrica con l'immaginazione del piede:
+dall'elettrodo Cz si misurava la potenza in banda $\beta$ (15--18 Hz), che con l'allenamento mostrava un ERS sempre più ampio e precoce.
+L'accuratezza di classificazione salì nel corso di 5 mesi. È un esempio di \emph{apprendimento dell'utente}, ripreso nel Capitolo~\ref{ch:L12}.
+\end{libro}
+
+\section{Il robot nel ciclo della BMI}
+Con un dispositivo robotico il ciclo si arricchisce: il robot ha \emph{sensori} e \emph{intelligenza propria}.
+Esempio: un \textbf{robot di telepresenza} guidato da una BMI SMR. L'utente immagina la mano sinistra $\rightarrow$ la BMI emette ``gira a sinistra''.
+Ma in situazioni complesse o in ambienti affollati un comando ogni qualche secondo, con errori, non basta a navigare in sicurezza.
+
+\subsection{Shared control}
+Lo \textbf{shared control} \emph{interpreta e contestualizza} i comandi di alto livello della BMI: ``sinistra'' non significa ``ruota di 90°'',
+ma ``prendi la prossima via libera a sinistra''; il robot evita gli ostacoli da solo e si ferma davanti a un bersaglio.
+L'utente decide \emph{dove} andare, il robot decide \emph{come} andarci.
+Nel lavoro di Leeb et al.\ (Proc.\ IEEE, 2015) persone con gravi disabilità motorie hanno guidato a distanza (da un'altra città) un robot di telepresenza,
+con prestazioni paragonabili a quelle dei soggetti sani grazie allo shared control.
+
+\begin{libro}[\sez{12.1.6} Brain-controlled wheelchairs]
+Rao descrive lo shared control di Millán (Galán et al., 2008) in termini probabilistici. La BMI stima una distribuzione sui comandi mentali
+\(P_{EEG}(C)\), con \(C\in\{\text{sinistra},\text{destra},\text{avanti}\}\); i sensori della carrozzina (laser scanner) costruiscono un ``filtro contestuale'' \(P_{Env}(C)\),
+che per esempio dà probabilità bassa a ``sinistra'' se a sinistra c'è un muro. Il comando eseguito è quello che massimizza
+\[
+P(C) = P_{EEG}(C)\cdot P_{Env}(C).
+\]
+Due soggetti hanno raggiunto l'80--100\% dei goal su percorsi predefiniti.
+\end{libro}
+
+\section{Mutual learning e Cybathlon}
+Nella BMI imparano sia l'utente, che migliora la modulazione dei propri ritmi, sia il decoder, che viene ricalibrato:
+si parla di \textbf{mutual learning} (Capitolo~\ref{ch:L12}).
+
+La \textbf{Cybathlon} è una competizione per atleti con disabilità (``piloti'') che usano tecnologie assistive: Vision Assistance Race, Wheelchair Race,
+Leg/Arm Prosthesis Race, Exoskeleton Race, FES Bike Race, Assistance Robot Race e \textbf{BCI Race}.
+Edizioni: Zurigo 2016, BCI Series Graz 2019, Global Edition 2020, Challenges 2024 e Cybathlon 2024.
+Il team del corso (\emph{BrainTweakers} e \emph{WHI Team}, Università di Padova) ha vinto più medaglie, tra cui diversi ori.
+
+Il sistema usato è volutamente semplice:
+\begin{itemize}
+  \item BMI a \textbf{2 classi} basata su immaginazione motoria;
+  \item processing e classificazione standard (Laplaciano, PSD, Fisher score, classificatore gaussiano: è quello che si costruisce nei laboratori);
+  \item un \textbf{terzo comando} ottenuto come \emph{sequenza} dei primi due.
+\end{itemize}
+
+\section{La BMI come entità che apprende su tre livelli}
+\begin{center}
+\begin{tikzpicture}[every node/.style={font=\small}]
+\node[draw,circle,minimum size=17mm,fill=orange!10] (u) at (0,0) {USER};
+\node[draw,circle,minimum size=17mm,fill=blue!8] (d) at (4,0) {DECODER};
+\node[draw,circle,minimum size=17mm,fill=green!10] (r) at (2,-3) {ROBOT};
+\draw[{Latex}-{Latex}] (u) -- node[above]{interaction} (d);
+\draw[{Latex}-{Latex}] (u) -- (r);
+\draw[{Latex}-{Latex}] (d) -- (r);
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+  \item \textbf{User learning}: l'utente impara a produrre pattern neurali più stabili e più separabili;
+  \item \textbf{Decoder adaptation}: il decoder si adatta ai cambiamenti (non stazionarietà) dei segnali;
+  \item \textbf{Robot's intelligence}: il dispositivo compensa i limiti della BMI con la propria autonomia.
+\end{itemize}

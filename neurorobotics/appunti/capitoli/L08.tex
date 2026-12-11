@@ -1,0 +1,65 @@
+\chapter{Ricapitolazione del processing nelle BMI}\label{ch:L08}
+
+\begin{riassunto}
+Il processing tradizionale per i potenziali evocati (sincrono, basato su trigger) a confronto con quello per l'immaginazione motoria (asincrono, continuo).
+\end{riassunto}
+
+\section{Processing tradizionale per i potenziali evocati}
+\textbf{Protocollo sincrono}: serve una stimolazione esterna (visiva, uditiva, tattile); l'elaborazione deve sapere quando compare lo stimolo; le feature si calcolano spesso solo nella finestra dello stimolo.
+\begin{enumerate}
+  \item \textbf{analisi basata su trigger}: ogni stimolo marca un evento;
+  \item \textbf{filtri passa-banda} nelle basse frequenze (la slide indica di solito circa 4--10 Hz; per gli ErrP Ferrez \& Millán usano 1--10 Hz), perché gli ERP sono lenti;
+  \item \textbf{filtri spaziali} (di solito CAR);
+  \item \textbf{epoching}: da 0,5 s prima del cue a 1, 2 o 3 s dopo; la parte pre-stimolo serve da baseline;
+  \item \textbf{estrazione delle feature}: di solito ampiezza e latenza dei picchi;
+  \item selezione delle feature $\to$ calibrazione / valutazione del modello $\to$ accumulo dell'evidenza (es. media su più ripetizioni) $\to$ segnale di controllo.
+\end{enumerate}
+
+\section{Processing tradizionale per l'immaginazione motoria}
+\textbf{Protocollo asincrono}: a ogni frame il dato disponibile è il ring buffer (es. 512 campioni); tutto va fatto entro 62,5 ms; l'elaborazione è \emph{continua}.
+\begin{enumerate}
+  \item analisi \textbf{continua} dell'EEG;
+  \item \textbf{filtri spaziali} (di solito Laplaciano);
+  \item calcolo della \textbf{potenza}: log band power oppure PSD;
+  \item \textbf{estrazione delle feature}: di solito coppie frequenza--canale;
+  \item selezione delle feature $\to$ calibrazione / valutazione $\to$ accumulo dell'evidenza $\to$ segnale di controllo.
+\end{enumerate}
+
+\section{Confronto}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}lXX}
+\toprule
+& Potenziali evocati (P300, ErrP) & Immaginazione motoria (SMR) \\
+\midrule
+Protocollo & sincrono, guidato da trigger & asincrono, continuo \\
+Unità di analisi & epoca allineata allo stimolo & finestra del ring buffer, a ogni frame \\
+Filtro temporale & passa-banda basso ($\approx$1--10 Hz) & passa-banda $\mu/\beta$ o PSD 4--48 Hz \\
+Filtro spaziale & CAR & Laplaciano (o CSP) \\
+Feature & ampiezze e latenze, forma d'onda & potenza per coppia canale--frequenza \\
+Analisi & lineare (media, forma) & non lineare (potenza, log) \\
+Accumulo dell'evidenza & media su $N$ ripetizioni & control framework (exp.\ smoothing, sistema dinamico) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{lab}[Dove compare ogni blocco nei laboratori]
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Blocco & Laboratorio \\
+\midrule
+caricamento GDF, eventi & \file{lab01} (\texttt{sload}), \file{lab02} (\texttt{h.EVENT}) \\
+concatenazione run, etichette per campione & \file{lab03} (\texttt{loadRuns}, \texttt{labelEvents}: \texttt{Tk, Fk, Ak, CFk, Xk, Rk}) \\
+epoching / trial & \file{lab02}, \file{lab03} (\texttt{extractTrials}) \\
+filtro spaziale Laplaciano & \file{hw1}, \file{hw2} (\texttt{s * lap}) \\
+passa-banda + log band power & \file{lab04} \\
+ERD/ERS & \file{hw1} (band power), \file{hw2} (PSD) \\
+PSD / spettrogramma & \file{hw2} (\texttt{proc\_spectrogram}, \texttt{proc\_pos2win}) \\
+feature e selezione (Fisher score) & \file{lab07} \\
+classificazione, control framework & lezioni successive (run online \file{ema}/\file{dynamic} in \file{gdfs/}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\end{lab}

@@ -1,0 +1,138 @@
+\chapter{Generic BMI pipeline}\label{ch:L04}
+
+\begin{riassunto}
+The requirements for closing the BMI loop; from sample-by-sample to \emph{chunk} processing; the \emph{ring buffer};
+the pipeline as a continuous data flow and the real-time constraint.
+\end{riassunto}
+
+\section{Requirements for closing the loop}
+The closed-loop architecture is \textbf{the} defining characteristic of every BMI. To implement it, six requirements must be taken into account:
+\begin{enumerate}
+  \item \textbf{``real-time'' processing}: each block of data must be processed before the next one arrives, otherwise delay accumulates or data are lost;
+  \item \textbf{causal methods}: online only the past and the present are known. No \texttt{filtfilt}, no centred windows, no normalizations computed over the whole session;
+  \item \textbf{``offline'' and ``online'' analysis}: offline (calibration, a-posteriori analysis) the whole dataset is available; online only a window. A method valid offline may not be applicable online;
+  \item \textbf{hardware limits}: sampling rate, driver latency, computing power, power consumption (portable, battery-powered systems);
+  \item \textbf{the human is in the loop}: the user sees the feedback, adapts, gets tired, gets distracted, learns (Chapter~\ref{ch:L12});
+  \item \textbf{the robot is in the loop}: the device has its own dynamics, its own reaction times and its own intelligence (shared control).
+\end{enumerate}
+
+\section{Practical pipeline: acquisition}
+\subsection{Sample-by-sample processing}
+The amplifier samples at $f_s$ (e.g.\ 256, 512, 1024, 2048 Hz). If one calls \texttt{get\_new\_sample()} and processes every new sample:
+\begin{itemize}
+  \item one must work at the amplifier's pace: at \SI{512}{Hz} one cycle every $1/512 \approx \SI{1.95}{ms}$;
+  \item performance is poor, because each call has a fixed overhead (driver, I/O, function calls);
+  \item power consumption is high.
+\end{itemize}
+
+\subsection{Chunk processing}
+Drivers instead provide \emph{blocks} (chunks) of $N$ samples by $M$ channels, through the call\\ \texttt{get\_available\_data(nsamples)}.
+With chunks of 32 samples at 512 Hz:
+\[
+\text{frame rate} = \frac{f_s}{N_{\text{chunk}}} = \frac{512}{32} = \SI{16}{Hz},
+\qquad
+\Delta t_{\text{frame}} = \frac{32}{512} = \SI{62.5}{ms}.
+\]
+\begin{itemize}
+  \item data are processed at a lower rate (every \SI{62.5}{ms});
+  \item power consumption is reduced;
+  \item latency increases by at most one chunk (\SI{62.5}{ms}), negligible compared with the time scale of EEG phenomena (hundreds of ms).
+\end{itemize}
+
+\section{Data buffering: the ring buffer}
+A 32-sample chunk, however, is too short for processing:
+\begin{itemize}
+  \item filtering or computing an FFT requires more samples: the frequency resolution of an FFT over $L$ samples is $\Delta f = f_s/L$, so with 32 samples at 512 Hz it would be \SI{16}{Hz}, useless for distinguishing $\mu$ and $\beta$;
+  \item only the ``present'' ($t_0-31$ \dots $t_0$) would be used, ignoring the past.
+\end{itemize}
+
+Solution: a fixed-size \textbf{ring buffer} (circular buffer), for example 512 samples (1 s). At each new chunk:
+\begin{enumerate}
+  \item the 32 oldest samples leave the buffer;
+  \item the 32 new samples enter at the end;
+  \item the buffer always contains the last second of data, $[t_0-511,\ t_0]$.
+\end{enumerate}
+Result: \textbf{new data every 62.5 ms} and \textbf{always 1 s of past available}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=5mm,y=7mm,every node/.style={font=\scriptsize}]
+\foreach \i in {0,...,15} { \draw[fill=blue!\the\numexpr 5+\i*3\relax] (\i,0) rectangle (\i+1,1); }
+\draw[fill=orange!40] (16,0) rectangle (17,1);
+\node at (16.5,0.5) {new};
+\draw[decorate,decoration={brace,amplitude=4pt,mirror}] (1,-0.1) -- (17,-0.1) node[midway,below=4pt] {ring buffer: 512 samples = 1 s $\;[t_0-511,\,t_0]$};
+\draw[-{Latex}] (17.5,0.5) -- (17.05,0.5);
+\node[right,align=left] at (17.5,0.5) {chunk of 32\\samples (62.5 ms)};
+\draw[-{Latex}] (0.5,1.1) -- (0.5,1.8) node[above] {the oldest chunk leaves};
+\end{tikzpicture}
+\caption{Ring buffer: at each frame a new chunk enters and an old one leaves.}
+\end{figure}
+
+\begin{lstlisting}
+% Pseudo-code of an online loop (MATLAB-like)
+fs = 512; chunk = 32; buflen = 512; nch = 16;
+buffer = zeros(buflen, nch);
+while running
+    x = get_available_data(chunk);          % [32 x 16], blocking: arrives every 62.5 ms
+    buffer = [buffer(chunk+1:end, :); x];   % shift: the old leaves, the new enters
+    pp = process(buffer);                   % must finish in < 62.5 ms!
+    send_to_control_framework(pp);
+end
+\end{lstlisting}
+In a real implementation the buffer is not copied: a write index ``wraps around'' modulo the length (hence the name \emph{ring}).
+
+\section{The pipeline as a continuous flow}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=4mm, every node/.style={font=\scriptsize},
+  b/.style={draw,rounded corners,fill=blue!6,align=center,minimum height=9mm,text width=17mm}]
+\node[b,fill=gray!10] (eeg) {EEG\\@512 Hz};
+\node[b,right=of eeg] (buf) {buffering\\(ring buffer)};
+\node[b,right=of buf] (pre) {(pre-)processing:\\detrend, spatial,\\spectral filtering};
+\node[b,right=of pre] (feat) {data manipulation:\\features extraction\\and selection};
+\node[b,right=of feat] (cls) {data decoding:\\classification\\(calibration /\\evaluation)};
+\node[b,right=of cls,fill=green!8] (ctl) {data output:\\control\\framework\\$\to$ robot};
+\foreach \a/\b in {eeg/buf,buf/pre,pre/feat,feat/cls,cls/ctl} \draw[-{Latex}] (\a) -- (\b);
+\node[below=1mm of pre,text width=22mm,align=center] {data window\\$[512\times16]$};
+\node[below=1mm of feat,text width=22mm,align=center] {feature vector\\$[1\times N]$};
+\node[below=1mm of cls,text width=22mm,align=center] {probabilities\\$[1\times N_{classes}]$};
+\end{tikzpicture}
+\caption{Generic pipeline: the modules run at every frame (16 Hz) on the window contained in the ring buffer.}
+\end{figure}
+The common modules are:
+\begin{enumerate}
+  \item \textbf{(pre-)processing}: detrending, spatial filtering (CAR, Laplacian), spectral filtering (band-pass, PSD);
+  \item \textbf{data manipulation}: feature extraction and selection, i.e.\ the feature vector (e.g.\ $N$ channel--frequency pairs);
+  \item \textbf{data decoding}: classification. The model is \emph{calibrated} offline and \emph{evaluated} online: the output is a stream of probabilities (one per class) at 16 Hz;
+  \item \textbf{data output}: the \textbf{control framework} turns the probabilities into commands for the robot (Chapter~\ref{ch:L11}).
+\end{enumerate}
+
+\subsection{The time constraint}
+All processing (from the buffer to the output) must be completed within \textbf{62.5 ms}, the duration of a chunk and hence the frame period.
+Otherwise incoming data are lost or latency grows without bound.
+This is why Chapter~\ref{ch:L07} presents ``tricks'' to speed up PSD computation.
+
+\section{Summary}
+\begin{itemize}
+  \item Closing the loop involves many requirements; the most important are the \textbf{real-time} constraints.
+  \item Common modules: (pre-)processing, data manipulation, classification, output.
+  \item Common methods to optimize performance: \textbf{ring buffer}, moving from \emph{sample rate} to \emph{frame rate},
+  filtering, feature extraction and selection, classification, control framework.
+\end{itemize}
+
+\begin{libro}[Ch.\,1, Fig.\,1.1]
+Rao's Figure 1.1 is the same pipeline seen from above: \emph{signal acquisition} $\to$ \emph{pre-processing} $\to$ \emph{feature extraction} $\to$
+\emph{classification or regression} $\to$ \emph{application}, with the \emph{feedback} going back to the user. The book does not cover implementation aspects
+(chunks, ring buffer, frame rate), which are instead central in this lecture.
+\end{libro}
+
+\begin{lab}[Offline but ``as if online'']
+The labs work \emph{offline} on whole GDF files, but some parameters emulate the online pipeline.
+\begin{itemize}
+  \item In \file{hw2/2223755\_Lab06\_Preprocessing.m} the PSD is computed with \texttt{wshift = 0.0625} s, i.e.\ \textbf{32 samples}: exactly the 16 Hz frame rate.
+  Each row of the PSD matrix corresponds to what the online BMI would compute at each new chunk, using only the past (\texttt{winconv = 'backward'}).
+  \item The ``buffer'' size in that case is \texttt{wlength = 0.5} s and the moving average \texttt{mlength = 1} s (Chapter~\ref{ch:L07}).
+  \item In \file{lab04} and \file{hw1}, instead, filtering uses \texttt{filtfilt}, which is \textbf{non-causal}: fine for offline analysis (no phase shift),
+  but it cannot be used online. For power, a \emph{trailing} moving average with \texttt{filter} is used, which is causal.
+\end{itemize}
+\end{lab}

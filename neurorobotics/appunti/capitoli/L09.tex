@@ -1,0 +1,165 @@
+\chapter{Feature e selezione delle feature}\label{ch:L09}
+
+\begin{riassunto}
+Che cos'è una feature; feature nelle diverse BMI; feature nella BMI MI (dominio temporale e spettrale); perché e come selezionare le feature (Fisher score, CVA, $r^2$);
+mappe di feature, stabilità e significato neurofisiologico; il vettore di feature.
+\end{riassunto}
+
+\section{La strada fatta finora}
+\begin{itemize}
+  \item I compiti MI sono associati a variazioni della potenza dell'EEG.
+  \item I filtri spaziali (Laplaciano) aumentano la localizzazione spaziale.
+  \item Le analisi spettro-temporali (PSD) aumentano la risoluzione spettrale.
+\end{itemize}
+Qual è lo scopo di tutto questo processing? \textbf{Identificare ed esaltare le caratteristiche del segnale legate specificamente ai compiti eseguiti dall'utente.}
+
+Il workflow MI: \textbf{buffering} (accumulo di chunk, es. 1 s) $\to$ \textbf{pre-processing} (rimozione della DC, filtro spaziale) $\to$ \textbf{potenza} (log band, PSD) $\to$
+\textbf{estrazione e selezione delle feature} $\to$ classificazione.
+
+\section{Il concetto di feature}
+\begin{definizione}[Feature]
+Data un'oscillazione EEG, una feature è una caratteristica specifica che descrive l'evoluzione del segnale.
+In una BMI, una feature è \textbf{informativa} se evolve in modo diverso secondo il compito eseguito, cioè se è \textbf{discriminante} rispetto al compito.
+\end{definizione}
+\begin{itemize}
+  \item Le feature cambiano secondo la natura del segnale e del compito: ampiezza [V], fase [deg], densità spettrale di potenza [dB], connettività [r], \dots
+  \item Possono appartenere a domini diversi: temporale, spaziale, frequenziale o combinazioni.
+\end{itemize}
+
+\subsection{Esempi di feature nelle BMI}
+La slide lascia la tabella da completare. Una possibile soluzione:
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lXlX}
+\toprule
+BMI & Conoscenza a priori & Dominio & Feature \\
+\midrule
+SSVEP & la corteccia occipitale oscilla alla frequenza dello stimolo fissato (e armoniche) & frequenza (+ spazio) & potenza/ampiezza alle frequenze di stimolazione e armoniche su O1, Oz, O2 \\
+P300 & picco positivo circa 300 ms dopo lo stimolo raro, centro-parietale & tempo (+ spazio) & ampiezza e latenza del picco su Cz/CPz/Pz; campioni dell'epoca \\
+SMR & ERD/ERS in $\mu/\beta$ su C3, Cz, C4 secondo la parte del corpo & frequenza + spazio & (log) potenza per coppia canale--frequenza \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Feature nella BMI MI}
+Qui si considera la \textbf{potenza} del segnale (non è l'unica caratteristica possibile).
+
+\subsection{Dominio temporale (log band power)}
+Una feature può essere il valore medio della potenza durante il compito, ad esempio F1 = potenza su [C3, banda $\mu$]: circa $0{,}0$ per una classe e circa $-0{,}6$ per l'altra.
+Un decoder elementare:
+\[
+\text{chunk } [32\times16] \xrightarrow{\text{Laplaciano}} \xrightarrow{\text{log-band }\mu} \xrightarrow{\text{canale C3}} \text{soglia: }
+\begin{cases} > -0{,}4 \Rightarrow \text{both feet}\\ < -0{,}4 \Rightarrow \text{both hands}\end{cases}
+\]
+Con 16 canali e 2 bande ($\mu$, $\beta$) bisogna trovare le feature informative tra $16\times2 = 32$. Si può fare, ma la modulazione potrebbe riguardare solo \emph{sotto-bande}.
+
+\subsection{Dominio spettrale (PSD)}
+Con la PSD si considera la potenza per ogni canale e frequenza. Esempio:
+\begin{itemize}
+  \item F1 = [C3, 20 Hz]: both hands circa $-1{,}6$, both feet circa $-0{,}8$;
+  \item F2 = [C3, 12 Hz]: both hands circa $-0{,}9$, both feet circa $+0{,}5$.
+\end{itemize}
+Con 16 canali e 23 frequenze (4--48 Hz, passo 2 Hz) le feature candidate sono $16\times23 = 368$.
+
+\section{Perché selezionare le feature più discriminanti}
+\begin{enumerate}
+  \item aumentando le dimensioni (PSD) il numero di feature possibili diventa \textbf{troppo alto};
+  \item la maggior parte delle feature \textbf{non porta informazione utile} (non è modulata dal compito);
+  \item le feature non informative \textbf{introducono rumore} nel decoder (e peggiorano la stima delle covarianze, Capitolo~\ref{ch:L10});
+  \item le persone (probabilmente) imparano a modulare solo un \textbf{numero limitato} di feature;
+  \item con poche feature si può \textbf{verificarne il significato neurofisiologico} (posizione spaziale e spettrale).
+\end{enumerate}
+
+\section{Metodi per la selezione}
+\textbf{Motivazioni}: ridurre il numero di feature; identificare solo quelle discriminanti (legate al compito); identificare pattern \textbf{stabili}.\\
+\textbf{Come}: con osservazioni legate al compito si costruiscono metriche discriminanti, usando la conoscenza a priori (le etichette).\\
+\textbf{Metodi comuni}:
+\begin{enumerate}
+  \item \textbf{Fisher score};
+  \item \textbf{Canonical Variates Analysis} (CVA) (Galán et al., 2007);
+  \item \textbf{coefficiente di determinazione $r^2$}.
+\end{enumerate}
+
+\subsection{Fisher score}
+Sia $F$ la matrice delle feature $[\text{osservazioni}\times\text{feature}]$; nel caso SMR $[N\times(\text{canali}\cdot\text{frequenze})]$, con $N$ numero di osservazioni (finestre).
+Per ogni feature $F_k$ il Fisher score misura la distanza tra le distribuzioni delle due classi:
+\[
+FS(k) = \frac{\left|\mu_{C_1}(k) - \mu_{C_2}(k)\right|}{\sqrt{\sigma^2_{C_1}(k) + \sigma^2_{C_2}(k)}},
+\]
+con $\mu_{C_i}$ media e $\sigma_{C_i}$ deviazione standard della classe $C_i$ per la feature $k$.
+\begin{itemize}
+  \item Numeratore grande (medie lontane) e denominatore piccolo (classi compatte) danno un FS alto e una feature discriminante.
+  \item Le osservazioni devono essere circa \textbf{bilanciate} tra le classi.
+  \item Si possono rimuovere gli \textbf{outlier} prima del calcolo.
+  \item È un criterio \textbf{univariato}: valuta ogni feature da sola e non vede la ridondanza (due feature correlate possono avere entrambe FS alto senza aggiungere informazione).
+  È il criterio di Fisher dell'LDA (Capitolo~\ref{ch:L10}) applicato a una dimensione alla volta.
+\end{itemize}
+\begin{attenzione}[varianti della formula]
+Esiste anche la forma $\frac{(\mu_1-\mu_2)^2}{\sigma_1^2+\sigma_2^2}$, usata in \file{lab07}: è il quadrato di quella della slide, quindi ordina le feature allo stesso modo. Cambiano solo i valori assoluti (e le soglie).
+\end{attenzione}
+
+\paragraph{Fisher score per la MI.} 2 classi (both hands vs both feet), 16 canali, PSD su 23 frequenze (4--48 Hz, passo 2 Hz): il Fisher score ha $23\times16 = 368$ valori
+(la slide scrive 386: refuso).
+
+\subsection{Coefficiente di determinazione \texorpdfstring{$r^2$}{r2}}
+Con l'etichetta codificata come $y\in\{0,1\}$, $r$ è la correlazione di Pearson tra la feature e l'etichetta (correlazione punto-biseriale) e $r^2$ è la frazione della varianza della feature
+spiegata dalla classe:
+\[
+r^2(k) = \frac{\mathrm{cov}(F_k,y)^2}{\var(F_k)\var(y)}
+= \frac{n_1n_2}{(n_1+n_2)^2}\,\frac{(\mu_1-\mu_2)^2}{\sigma^2_{F_k}},
+\]
+dove $\sigma^2_{F_k}$ è la varianza totale (entrambe le classi). Anche qui contano medie lontane e varianza piccola. È il criterio usato da Wolpaw/McFarland e dalla Berlin BCI (vedi \sez{8.1.2}, \sez{9.1.1}).
+
+\subsection{Canonical Variates Analysis (CVA)}
+La CVA (Galán et al., 2007) generalizza l'LDA al caso multi-classe: cerca le combinazioni lineari delle feature (\emph{canonical variates}) che massimizzano il rapporto tra dispersione
+\emph{tra} le classi e \emph{entro} le classi (la stessa $S_W^{-1}S_B$ del Capitolo~\ref{ch:L10}). Dalla correlazione tra ogni feature originale e le variate canoniche si ricava una
+\emph{discriminant power} per feature, che si usa per ordinarle. A differenza del Fisher score è multivariata e funziona con più di due classi.
+
+\section{Mappe di feature}
+Il Fisher score si dispone in una mappa $[\text{canali}\times\text{frequenze}]$, una per run:
+\begin{itemize}
+  \item colore blu (FS circa 0) = nessuna discriminazione; rosso (FS alto) = forte discriminazione;
+  \item componenti chiave per scegliere:
+  \begin{itemize}
+    \item \textbf{significato neurofisiologico}: posizione spaziale e spettrale plausibile (es. C3/C1 a 12--14 Hz, cioè mano sinistra/destra in $\mu$; Cz in $\beta$ per i piedi);
+    \item \textbf{stabilità nel tempo}: la feature deve essere discriminante in \emph{tutte} le run, non solo nella media.
+  \end{itemize}
+  \item Esempio della slide: dalle run e dalla loro media si selezionano C3 e C1 a 12 e 14 Hz.
+\end{itemize}
+
+\section{Il vettore di feature}
+\begin{enumerate}
+  \item estrazione della PSD;
+  \item evoluzione di ogni feature nel tempo, matrice $[\text{finestre}\times(\text{canali}\cdot\text{frequenze})]$;
+  \item calcolo del Fisher score;
+  \item selezione delle feature più discriminanti.
+\end{enumerate}
+Il \textbf{vettore di feature} contiene gli \textbf{indici} delle feature più discriminanti $[F_1, F_2, \dots, F_N]$, cioè le coppie canale--frequenza.
+Online, a ogni frame, dalla PSD $[23\times16]$ si estraggono solo quegli $N$ valori, che vanno al classificatore.
+
+\begin{lab}[Lab07 -- \file{lab07/lab07.m}]
+Il lab riusa i file \texttt{.mat} di HW2 (PSD $[\text{finestre}\times23\times16]$, eventi in finestre).
+\begin{enumerate}
+  \item concatena le 3 run (spostando gli eventi in finestre) ed etichetta ogni finestra con la classe del cue, dall'onset del cue alla fine del continuous feedback, \emph{escludendo} la fissazione;
+  \item toglie le finestre con PSD non positiva e calcola il \textbf{log} della PSD;
+  \item \texttt{reshape} in $X$: $[\text{finestre}\times368]$; la colonna $j$ corrisponde a frequenza \texttt{mod(j-1,23)+1} e canale \texttt{floor((j-1)/23)+1} (verificato con un controllo esplicito su C3 a 12 Hz);
+  \item \textbf{Fisher score} per ogni run e sui dati aggregati, con la forma $(\mu_h-\mu_f)^2/(\sigma_h^2+\sigma_f^2)$; le feature con denominatore circa 0 sono marcate come invalide;
+  \item mappe $[\text{frequenze}\times\text{canali}]$ per run e aggregate; selezione delle 2 feature migliori; scatter plot delle due feature per classe.
+\end{enumerate}
+Risultati (dai commenti del codice):
+\begin{itemize}
+  \item regione migliore in tutte e tre le run: \textbf{Cz a 22--24 Hz} (FS 1,59; 1,35; 1,53), quindi stabile. Il segno: hands ha log-PSD più alta, cioè i \emph{piedi} producono un ERD $\beta$ sul vertice, coerente con HW2;
+  \item regione secondaria in $\mu$ (10--14 Hz) su C1/C3, meno stabile (C3 a 12 Hz: 0,81; 1,03; 0,49);
+  \item selezionate \textbf{Cz 24 Hz} (1,47) e \textbf{Cz 22 Hz} (1,20): sono bin vicini dello stesso canale e quindi \textbf{fortemente correlati}. Insieme aggiungono poco: un'alternativa meno ridondante sarebbe Cz 24 Hz + C1 12 Hz;
+  \item limiti: un solo soggetto; le finestre sovrapposte sono correlate (7143 finestre non sono 7143 campioni indipendenti: i trial sono solo 90);
+  la selezione è stata fatta su \emph{tutti} i dati e in una valutazione vera va fatta \emph{solo} sul training set (circolarità, Capitolo~\ref{ch:L10}).
+\end{itemize}
+\end{lab}
+
+\section{Riepilogo}
+\begin{itemize}
+  \item Una feature è una caratteristica che descrive l'evoluzione del segnale; il dominio dipende dal tipo di BMI.
+  \item Nella MI la feature principale è l'evoluzione della \textbf{potenza} del segnale.
+  \item Aumentando la dimensionalità (PSD) bisogna selezionare le feature più discriminanti; il Fisher score misura la discriminabilità.
+  \item La selezione deve basarsi su: \textbf{discriminabilità}, \textbf{significato neurofisiologico}, \textbf{stabilità}.
+\end{itemize}

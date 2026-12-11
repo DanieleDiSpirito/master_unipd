@@ -1,0 +1,168 @@
+\documentclass[11pt,a4paper,oneside]{book}
+
+% ------------------------------------------------------------------
+% Pacchetti
+% ------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{mathtools}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}, group-separator={.}}
+\usepackage{booktabs,tabularx,multirow,array}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=green!40!black}
+
+% ------------------------------------------------------------------
+% Box
+% ------------------------------------------------------------------
+\definecolor{libro}{RGB}{30,90,160}
+\definecolor{lab}{RGB}{20,130,70}
+\definecolor{attn}{RGB}{190,60,30}
+\definecolor{defn}{RGB}{110,60,150}
+
+\newtcolorbox{libro}[1][]{enhanced,breakable,colback=libro!4,colframe=libro!70,
+  fonttitle=\bfseries\small,title={Approfondimento dal libro (Rao)\ifx&#1&\else{} -- #1\fi},
+  left=4pt,right=4pt,top=3pt,bottom=3pt}
+\newtcolorbox{lab}[1][]{enhanced,breakable,colback=lab!4,colframe=lab!70,
+  fonttitle=\bfseries\small,title={Collegamento ai laboratori\ifx&#1&\else{} -- #1\fi},
+  left=4pt,right=4pt,top=3pt,bottom=3pt}
+\newtcolorbox{attenzione}[1][]{enhanced,breakable,colback=attn!4,colframe=attn!70,
+  fonttitle=\bfseries\small,title={Attenzione\ifx&#1&\else{} -- #1\fi},
+  left=4pt,right=4pt,top=3pt,bottom=3pt}
+\newtcolorbox{definizione}[1][]{enhanced,breakable,colback=defn!4,colframe=defn!70,
+  fonttitle=\bfseries\small,title={Definizione\ifx&#1&\else{} -- #1\fi},
+  left=4pt,right=4pt,top=3pt,bottom=3pt}
+\newtcolorbox{riassunto}{enhanced,breakable,colback=gray!6,colframe=gray!60,
+  fonttitle=\bfseries\small,title={In sintesi},left=4pt,right=4pt,top=3pt,bottom=3pt}
+
+% ------------------------------------------------------------------
+% Codice MATLAB
+% ------------------------------------------------------------------
+\lstdefinestyle{matlab}{language=Matlab,basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!70!black}\bfseries,commentstyle=\color{green!45!black}\itshape,
+  stringstyle=\color{purple!70!black},showstringspaces=false,frame=single,
+  rulecolor=\color{gray!40},backgroundcolor=\color{gray!3},breaklines=true,
+  columns=fullflexible,keepspaces=true,
+  literate={à}{{\`a}}1 {è}{{\`e}}1 {é}{{\'e}}1 {ì}{{\`i}}1 {ò}{{\`o}}1 {ù}{{\`u}}1 {µ}{{$\mu$}}1}
+\lstset{style=matlab}
+
+% ------------------------------------------------------------------
+% Macro
+% ------------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\sez}[1]{\S\,#1}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\atantwo}{atan2}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\var}{var}
+
+\title{\textbf{Neurorobotics}\\[4pt]\large Appunti delle lezioni L01--L12\\[2pt]
+  \normalsize slide del corso approfondite con il libro di R.\,P.\,N.\ Rao,\\
+  \emph{Brain-Computer Interfacing: An Introduction} (Cambridge University Press, 2013),\\
+  e collegate ai laboratori e agli homework}
+\author{}
+\date{}
+
+\begin{document}
+\frontmatter
+\maketitle
+
+\chapter*{Come usare questi appunti}
+Ogni capitolo corrisponde a una lezione (file \file{slides/Lxx.pdf}) e ne segue l'ordine delle slide.
+Il testo delle slide è stato espanso con spiegazioni, formule e contesto. In più ci sono quattro tipi di riquadri:
+\begin{itemize}
+  \item \textcolor{libro}{\textbf{Approfondimento dal libro}}: materiale tratto da Rao (2013), con il riferimento alla sezione (\sez{x.y}).
+        Il libro usa il termine \emph{BCI} (Brain-Computer Interface); a lezione si usa \emph{BMI} (Brain-Machine Interface). Qui i due termini sono sinonimi.
+  \item \textcolor{lab}{\textbf{Collegamento ai laboratori}}: dove l'argomento compare nel codice MATLAB dei laboratori
+        (\file{lab01}--\file{lab07}) e degli homework (\file{hw1} = Lab05, \file{hw2} = Lab06).
+  \item \textcolor{attn}{\textbf{Attenzione}}: errori tipici, ipotesi nascoste, refusi delle slide.
+  \item \textcolor{defn}{\textbf{Definizione}} e \textbf{In sintesi}: definizioni e riepiloghi.
+\end{itemize}
+
+\paragraph{Il dataset dei laboratori.} Tutti i laboratori usano lo stesso soggetto (\file{ah7}, 13/06/2017):
+tre run \emph{offline} e quattro run \emph{online} (cartella \file{gdfs/}) di una BMI a immaginazione motoria a 2 classi,
+\emph{both hands} vs \emph{both feet} (\file{mi\_bhbf}). Ogni file GDF ha 16 canali EEG + 1 canale di trigger,
+campionati a \SI{512}{Hz}. I 16 elettrodi coprono la corteccia sensorimotoria:
+\[
+\text{Fz, FC3, FC1, FCz, FC2, FC4, C3, C1, Cz, C2, C4, CP3, CP1, CPz, CP2, CP4}.
+\]
+I codici degli eventi (\file{h.EVENT.TYP}) usati nei lab sono:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Codice & Significato \\
+\midrule
+\texttt{1} & inizio trial \\
+\texttt{786} & fissazione (croce al centro: periodo di riferimento/baseline) \\
+\texttt{771} & cue \emph{both feet} \\
+\texttt{773} & cue \emph{both hands} \\
+\texttt{783} & cue \emph{rest} (nelle run online) \\
+\texttt{781} & \emph{continuous feedback} (periodo di attività) \\
+\texttt{897} / \texttt{898} & esito: \emph{hit} / \emph{miss} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Il nome delle run online (\file{...online.mi.mi\_bhbf.ema.gdf} e \file{...online.mi.mi\_bhbf.dynamic.gdf})
+indica il \emph{control framework} usato: \emph{exponential moving average} oppure \emph{sistema dinamico} (Capitolo~\ref{ch:L11}).
+
+\tableofcontents
+
+\mainmatter
+\input{capitoli/L01}
+\input{capitoli/L02}
+\input{capitoli/L03}
+\input{capitoli/L04}
+\input{capitoli/L05}
+\input{capitoli/L06}
+\input{capitoli/L07}
+\input{capitoli/L08}
+\input{capitoli/L09}
+\input{capitoli/L10}
+\input{capitoli/L11}
+\input{capitoli/L12}
+
+\backmatter
+\chapter{Mappa lezioni -- libro -- laboratori}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright}p{3.2cm}>{\raggedright}p{4.6cm}X}
+\toprule
+Lezione & Sezioni del libro (Rao) & Laboratori / homework \\
+\midrule
+L01 Introduzione & Cap.\,1; \sez{3.1.2}; \sez{6.2}; \sez{8.2.2}; \sez{9.1.1}, \sez{9.1.4}; \sez{10.2.1}; \sez{12.1.4}--\sez{12.1.6} & -- \\
+L02 BMI invasive & \sez{2.1}--\sez{2.5}; \sez{3.1.1}; \sez{4.1}; \sez{4.4.5}; \sez{5.2.1}; \sez{6.2.2}; \sez{7.1}--\sez{7.4} & -- \\
+L03 Dai neuroni all'EEG & \sez{2.7}; \sez{3.1.2} & \file{lab01}, \file{lab02}, \file{lab03} \\
+L04 Pipeline generica & Cap.\,1 (Fig.\,1.1) & \file{lab03}, \file{hw2} (\texttt{wshift}=\SI{62.5}{ms}) \\
+L05 BMI evocate & \sez{6.2.4}; \sez{9.1.4}; \sez{9.1.6}; \sez{9.1.7} & \file{lab02} (epoching e media) \\
+L06 BMI self-paced & \sez{2.7}; \sez{4.2.4}; \sez{6.2.1}, \sez{6.2.3}; \sez{9.1.1}--\sez{9.1.3}; \sez{9.1.5} & \file{lab04}, \file{hw1} \\
+L07 Strumenti di processing & \sez{4.2}--\sez{4.6} & \file{lab04}, \file{hw1}, \file{hw2} \\
+L08 Recap & -- & tutti \\
+L09 Feature & \sez{4.2.4}; \sez{8.1.2} ($r^2$) & \file{lab07} \\
+L10 Classificazione / LDA & \sez{5.1}; \sez{4.5.2} (PCA) & \file{lab07} (preparazione) \\
+L11 Control framework & \sez{4.4.4}; \sez{9.1.3}, \sez{9.1.4}; \sez{12.1.6} & run online \file{ema}/\file{dynamic} \\
+L12 BMI come entità che apprende & \sez{6.2.1}; \sez{7.4}; \sez{9.1.7}; \sez{9.3} & dataset \file{mi\_bhbf} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}

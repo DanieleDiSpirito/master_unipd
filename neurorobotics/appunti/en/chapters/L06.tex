@@ -1,0 +1,365 @@
+\chapter{BMIs based on self-paced activity}\label{ch:L06}
+
+\begin{riassunto}
+Fundamentals of sensorimotor rhythms (SMR); motor imagery (MI); ERD/ERS and how to compute them; pipeline of SMR/MI BMIs;
+SMR-based (Wolpaw) and MI-based BMIs; \emph{log band power}; causal and non-causal digital filters; ``cognitive'' BMIs (slow cortical potentials, readiness potential,
+anticipation potentials, covert visuospatial attention).
+\end{riassunto}
+
+\section{Evoked versus spontaneous: a reminder}
+The BMIs of this lecture are based on \textbf{spontaneous} activity: the user voluntarily modulates specific rhythms, without external stimuli and \emph{without phase-locking}
+(SCP, sensorimotor rhythms/motor imagery). This leads to the difference in analysis seen in Chapter~\ref{ch:L03}: \textbf{non-linear spectro-temporal} analysis (power, PSD)
+instead of linear temporal averaging.
+
+\section{Fundamentals of sensorimotor rhythms}
+\subsection{The motor system}
+Cortical areas involved in motor control:
+\begin{itemize}
+  \item \textbf{primary motor cortex} (M1, Brodmann area 4, precentral gyrus): execution, commands to the spinal cord;
+  \item \textbf{premotor cortex} (PMA) and \textbf{supplementary motor area} (SMA) (area 6): planning, sequences, movements guided by external stimuli (PMA) or internally generated (SMA);
+  \item \textbf{posterior parietal cortex} (areas 5, 7): visuo-motor integration, coordinate transformation;
+  \item \textbf{primary somatosensory cortex} (S1, areas 3, 1, 2, postcentral gyrus): the \textbf{sensory contribution} to motor control (proprioception, touch), essential for correcting movement;
+  \item subcortical structures: basal ganglia (action selection) and cerebellum (coordination, timing).
+\end{itemize}
+
+\subsection{Not only the brain}
+Locomotion control is largely spinal: the \textbf{central pattern generators} (CPG) of the spinal cord generate the stepping rhythm.
+Graham Brown's classic experiment shows decerebrate cats walking, trotting and galloping on a treadmill: the brain modulates and initiates, but the rhythmic pattern originates in the spinal cord.
+
+\subsection{Cortical somatotopic representation}
+There are two homunculi, a \textbf{motor} one (precentral gyrus) and a \textbf{somatosensory} one (postcentral gyrus).
+The hands occupy a huge area on the lateral convexity (under electrodes \textbf{C3}/\textbf{C4}); feet and legs lie on the midline, in the interhemispheric fissure (under \textbf{Cz}).
+This geometry determines the spatial differences between motor imagery classes.
+
+\section{Sensorimotor rhythms}
+\begin{itemize}
+  \item They are EEG oscillations over the motor and sensory cortex, with specific \textbf{spatial localization} (C3, Cz, C4) and \textbf{spectral localization}.
+  \item \textbf{$\mu$-rhythms: 8--12 Hz}; \textbf{$\beta$-rhythms: 18--30 Hz}.
+  \item Most brain rhythms are \textbf{idle rhythms}: they are \textbf{attenuated when the corresponding area becomes active}.
+  \item Same band, different areas: the $\alpha$ rhythm (8--12 Hz) in the visual cortex and the $\mu$ rhythm (8--12 Hz) in the motor and sensory cortex.
+\end{itemize}
+
+\subsection{Attenuation during the task}
+Comparing the spectrum at rest with the one during the imagination of a hand movement:
+\begin{itemize}
+  \item power \textbf{decreases at low frequencies} ($\mu$ and $\beta$) during the task;
+  \item it may \textbf{increase at high frequencies} ($\gamma$) during cognitive processes.
+\end{itemize}
+
+\subsection{Why the attenuation during the task?}
+At rest there are default (\emph{idle}) oscillations: many neurons oscillate together and the amplitude is high.
+During the task highly specific resources are recruited: different groups of neurons do different things, they desynchronize and the amplitude decreases.
+
+\subsection{EEG synchronization and desynchronization}
+\begin{itemize}
+  \item Neural populations form complex networks whose feedback loops generate oscillatory activity.
+  \item The oscillation frequency \textbf{decreases as the number of synchronized neural assemblies increases}: large networks oscillate slowly ($\alpha$, $\mu$), small local networks fast ($\gamma$).
+  \item High-frequency ($\gamma$) synchronizations are thought to play a crucial role in forming \emph{transient} networks that integrate distributed neural processes into ordered cognitive functions.
+\end{itemize}
+
+\section{Motor imagery}
+\begin{definizione}[Motor imagery, MI]
+\textbf{Kinaesthetic} imagination of a movement: not the visual image of ``a hand'', but the feeling of moving \emph{one's own} hand.
+It induces activity in the corresponding area of the motor cortex.
+\end{definizione}
+People with residual motor functions are asked to actually \emph{attempt} to move the hand, arm or foot (\emph{attempted movement}).
+
+\subsection{Are execution and imagination different?}
+Vry et al.\ (2012), with fMRI on wrist movements:
+\begin{itemize}
+  \item MI and motor execution (ME) activate \textbf{similar regions} (common motor network);
+  \item MI also recruits \textbf{additional networks} (MI $>$ ME), for example prefrontal and parietal areas related to imagination;
+  \item MI and ME induce similar but \textbf{not identical} activations.
+\end{itemize}
+
+\begin{libro}[\sez{6.2.3} Imagined motor and cognitive activity]
+Imagining a movement produces activity that is spatio-temporally similar to that of the real movement, but \emph{smaller}.
+With feedback the imagined response becomes more robust, and in some subjects during cursor control it even exceeds that of the real movement (Miller et al., 2010, ECoG).
+\end{libro}
+
+\section{ERD/ERS}
+\subsection{Time course}
+In a typical trial, at the start of motor imagery (cue at $t=0$):
+\begin{itemize}
+  \item power in the $\mu/\beta$ band drops below the baseline: \textbf{ERD} (\emph{event-related desynchronization});
+  \item at the end of the movement or imagery the $\beta$-band power rises \emph{above} the baseline for about one second: \textbf{beta rebound}, a post-movement ERS.
+\end{itemize}
+
+\subsection{Spatial and spectral specificity}
+\begin{itemize}
+  \item \textbf{Left hand}: ERD at 9--13 Hz over \textbf{C4} (contralateral hemisphere);
+  \item \textbf{right hand}: ERD at 9--13 Hz over \textbf{C3};
+  \item \textbf{feet}: central modulation (Cz), which over the hand areas may appear as \textbf{ERS} at 18--23 Hz.
+  This is ``focal ERD / surround ERS'': the activated area desynchronizes, the neighbouring uninvolved areas synchronize even more.
+\end{itemize}
+
+\subsection{Classic pipeline to show ERD/ERS (Pfurtscheller)}
+\begin{enumerate}
+  \item raw EEG of all trials $1{:}N$;
+  \item band-pass filter in the band of interest (e.g.\ 8--11 Hz for ERD, 26--30 Hz for ERS);
+  \item squaring of the samples (power);
+  \item averaging over trials;
+  \item power relative to the baseline in \%.
+\end{enumerate}
+In the slide's example the $\mu$ ERD reaches about $-50\%$, while the $\beta$ ERS (rebound) can exceed $+200\%$.
+ERD and ERS are \textbf{very specific in frequency and space}: the spatial profile and the band must be chosen for each subject.
+
+\begin{attenzione}[ERS and beta rebound are not the same thing]
+ERS can occur \emph{during} the task (e.g.\ over the hand areas while imagining the feet, or $\gamma$ ERS) or \emph{after} the task (beta rebound).
+They are distinct phenomena with the same operational definition (power above baseline).
+\end{attenzione}
+
+\section{Computing ERD/ERS}
+\begin{enumerate}
+  \item identify the \textbf{activity} period (A) and the \textbf{reference} period (R, baseline, e.g.\ the fixation before the cue);
+  \item select the significant channels;
+  \item extract the power in the two periods;
+  \item compute the ERD.
+\end{enumerate}
+\[
+\boxed{\;\mathrm{ERD}\% = 100\cdot\frac{A-R}{R}\;}
+\qquad\text{or}\qquad
+\boxed{\;\mathrm{ERD}_{\mathrm{dB}} = 10\log_{10}\frac{A}{R}\;}
+\]
+Negative values are ERD (decrease), positive values ERS (increase). The dB version is symmetric (halving is $-3$ dB, doubling $+3$ dB),
+while the percentage one is asymmetric: it goes from $-100\%$ to $+\infty$, so averages in \% are dominated by large ERSs.
+
+\paragraph{Exercise of slide 23 (Pfurtscheller \& Neuper, 2001).} ERD/ERS in the $\alpha$ and $\beta$ bands are shown over C3 and C4 for two tasks (thin line and thick line).
+\begin{itemize}
+  \item \textbf{Thin line}: strong $\alpha$ ERD over \textbf{C3} (left) and beta rebound over C3: \textbf{right hand} imagery.
+  \item \textbf{Thick line}: strong $\alpha$ ERD over \textbf{C4} (right) and beta rebound over C4: \textbf{left hand} imagery.
+\end{itemize}
+
+\begin{lab}[HW1 (Lab05) -- ERD/ERS on real data]
+\file{hw1/2223755\_Lab05.m} implements exactly the procedure above:
+\begin{enumerate}
+  \item it loads the 3 offline runs, removes the trigger and applies the \textbf{Laplacian filter}: \texttt{s\_lap = s * lap} (Chapter~\ref{ch:L07});
+  \item 3rd-order Butterworth band-pass filter (\texttt{filtfilt}) in $\mu = [8,12]$ Hz and $\beta=[18,22]$ Hz, run by run;
+  \item power: squaring + 1 s moving average (\texttt{filter}, causal), \emph{without} log;
+  \item trials from fixation to the end of the feedback; \textbf{R} = mean power during fixation (786) for \emph{each trial and channel}; \textbf{A} = each sample;
+  \item \texttt{ERD\_ERS = 100 * (TrialPower - Reference) ./ Reference};
+  \item mean $\pm$ SEM per class on C3 and \texttt{topoplot} (EEGLAB) of the mean during continuous feedback.
+\end{enumerate}
+Results commented in the code (on C3, 45 trials per class):
+\begin{itemize}
+  \item $\beta$: ERD for both classes, stronger and more consistent for \emph{both hands} (mean $-53\%$, minimum about $-68\%$) than for \emph{both feet} ($-20\%$);
+  \item $\mu$: opposite signs; hands $\Rightarrow$ ERD, feet $\Rightarrow$ ERS (up to about $+60\%$): this is ``focal ERD/surround ERS'';
+  \item $\beta$ feet maps: maximum ERD over \textbf{Cz} ($-41\%$), consistent with the midline representation of the feet.
+\end{itemize}
+Observed limitations: a single subject; ERD\% is asymmetric (some trials reach $+622\%$ and shift the mean, while the median is more robust);
+the separation between classes emerges about 1 s after feedback onset, partly because of the delay of the 1 s moving average.
+\end{lab}
+
+\section{Sensorimotor rhythms and motor imagery}
+\begin{itemize}
+  \item \textbf{Sensorimotor rhythms} are the oscillations appearing in the somatosensory and motor cortex in the $\mu/\beta$ band during motor execution or imagery.
+  \item \textbf{Motor imagery} is a specific mental task: the kinaesthetic imagination of a body part.
+  \item When an MI task is performed, sensorimotor rhythms are modulated.
+  \item The user can learn to modulate SMRs \emph{without} an explicit MI task (operant conditioning, as in Wolpaw's work); or they can learn to perform MI tasks.
+  \item In general MI is \textbf{easier} for the user: it provides a concrete strategy to start from.
+\end{itemize}
+
+\section{Pipeline for SMR/MI BMIs}
+The pipeline is the one of Chapter~\ref{ch:L04} with time-frequency filtering:
+\begin{itemize}
+  \item processing is applied to the data in the \textbf{ring buffer} (e.g.\ 512 samples);
+  \item it is repeated \textbf{every time a new frame arrives} (\emph{asynchronous} protocol: no trigger, the BMI decodes continuously).
+\end{itemize}
+
+\section{BMIs based on sensorimotor rhythms (Wolpaw \& McFarland, PNAS 2004)}
+\begin{itemize}
+  \item \textbf{Protocol}: move a cursor to one of 8 targets at the edges of the screen (2D control).
+  \item \textbf{Electrodes} over the motor cortex, \textbf{large Laplacian} centred on C3 and C4.
+  \item \textbf{Horizontal movement}: modulation of $\mu$ rhythms; \textbf{vertical movement}: modulation of $\beta$ rhythms (depending on the subject).
+  \item Cursor updated \textbf{every 50 ms} using \textbf{400 ms} windows; $\mu$ and $\beta$ amplitudes estimated with an \textbf{autoregressive model} (AR).
+  \item Linear translation:
+  \[
+  M_v = a_v\,(w_{rv}R_v + w_{lv}L_v + b_v),\qquad
+  M_h = a_h\,(w_{rh}R_h + w_{lh}L_h + b_h),
+  \]
+  where $R$ and $L$ are the amplitudes over the right and left hemisphere, $w$ the weights, $b$ the offsets and $a$ the gains.
+\end{itemize}
+
+\begin{libro}[\sez{9.1.1} Oscillatory potentials and ERD]
+The weights are adapted \emph{after each trial} with the \textbf{LMS} (\emph{least mean squares}) algorithm, which minimizes the difference between the target position and the predicted one:
+the algorithm ends up giving more weight to the amplitudes the user controls best (a form of co-adaptation). After a few weeks, 4 subjects reach the target within 10 s
+in 89\%, 70\%, 78\% and 92\% of the trials, with performance comparable to invasive BCIs in monkeys in terms of movement time and hit rate.
+The first Wadsworth system (Wolpaw et al., 1991) controlled a 1D cursor with the $\mu$ amplitude (9 Hz) of a bipolar channel near C3:
+subjects first learned to \emph{raise} it by relaxing, then to lower it (imagining lifting weights); with training, imagery was no longer needed.
+Accuracy 80--95\%, 10--29 hits/min.
+The book frames this learning as \textbf{population-level operant conditioning} (\sez{6.2.1}): power is coupled to the cursor through a fixed map,
+and the user learns to modulate large populations of neurons in concert.
+\end{libro}
+
+\section{BMIs based on motor imagery}
+\begin{itemize}
+  \item Specific regions of the sensorimotor cortex: \textbf{hands} $\to$ lateralized (C3/C4), \textbf{feet} $\to$ medial (Cz).
+  \item Specific bands: $\mu$ and $\beta$ rhythms.
+\end{itemize}
+
+\subsection{The conventional MI paradigm}
+Typical (Graz-like) trial structure, the same as in the lab dataset:
+\begin{center}
+\begin{tikzpicture}[x=1.4cm,every node/.style={font=\scriptsize}]
+\draw[-{Latex}] (0,0) -- (8.3,0) node[right]{$t$};
+\draw[fill=gray!20] (0,0.1) rectangle (2,0.6) node[midway]{fixation (786)};
+\draw[fill=orange!30] (2,0.1) rectangle (3,0.6) node[midway]{cue};
+\draw[fill=green!20] (3,0.1) rectangle (7.5,0.6) node[midway]{continuous feedback (781)};
+\draw[fill=blue!15] (7.5,0.1) rectangle (8.1,0.6) node[midway]{hit};
+\node[below] at (1,0) {baseline R};
+\node[below] at (5.25,0) {activity A};
+\end{tikzpicture}
+\end{center}
+The feedback can be \textbf{continuous} (a bar or cursor moves continuously with the BMI output) or \textbf{discrete}
+(a command is delivered only when the accumulated evidence exceeds a threshold).
+
+\subsection{Conventional MI processing}
+\begin{enumerate}
+  \item spatial filtering (e.g.\ Laplacian);
+  \item feature extraction (e.g.\ band power, PSD, \dots);
+  \item feature selection;
+  \item model calibration;
+  \item model evaluation;
+  \item evidence accumulation framework $\to$ control signal.
+\end{enumerate}
+
+\section{Feature extraction in MI BMIs}
+MI tasks modify the EEG \textbf{power} (in the somatosensory cortex and in the $\mu/\beta$ bands), so the signal power must be extracted. Possible methods:
+\begin{itemize}
+  \item logarithm of the band power;
+  \item power spectral density (PSD);
+  \item spectrogram;
+  \item wavelets;
+  \item autoregressive (AR) model.
+\end{itemize}
+
+\subsection{Logarithmic band power}
+\begin{enumerate}
+  \item \textbf{band-pass filter} the signal (e.g.\ $\mu$ band, 10--12 Hz) with a 5th-order Butterworth;
+  \item \textbf{square} it (instantaneous power);
+  \item \textbf{average} over 1 second (moving average);
+  \item \textbf{logarithm}.
+\end{enumerate}
+\[
+\mathrm{LBP}(t) = \log\!\Big(\frac{1}{L}\sum_{k=0}^{L-1} \tilde x^2(t-k)\Big),\qquad L = f_s\cdot\SI{1}{s},
+\]
+where $\tilde x$ is the filtered signal. The logarithm compresses the dynamic range and makes the distributions more Gaussian, which is useful for the classifiers of Chapter~\ref{ch:L10}.
+
+\begin{lab}[Lab04 -- \file{lab04/lab04.m}]
+\begin{itemize}
+  \item Channels C3, Cz, C4 (indices 7, 9, 11); bands $\mu = [8,13]$ Hz and $\beta=[13,30]$ Hz; \texttt{butter(3, 2*band/fs)}.
+  For a band-pass, \texttt{butter(n, ...)} returns a filter of order $2n$.
+  \item \texttt{logBandPower}: square $\to$ 1 s moving average with \texttt{filter(ones(1,512)/512, 1, ...)} $\to$ \texttt{log} (natural). The first second of each run is a transient.
+  \item Trials start at fixation and the stages \emph{raw} $\to$ \emph{filtered} $\to$ \emph{ln(P)} are compared. One sees how the log-power ``uncovers'' the modulation invisible in the raw signal.
+  \item The class average of the log-power on C3/Cz/C4 shows the difference between both hands (773) and both feet (771) after the cue, which the average of the raw signal (Lab02--03) did not show.
+\end{itemize}
+\end{lab}
+
+\section{Digital filters}
+A linear time-invariant digital filter is described by its transfer function in the $z$ domain:
+\[
+H(z) = \frac{Y(z)}{X(z)} = \frac{b_0 + b_1z^{-1} + \dots + b_Mz^{-M}}{1 + a_1z^{-1} + \dots + a_Nz^{-N}}.
+\]
+\begin{itemize}
+  \item \textbf{Causal filters}: depend only on the present and the past. In MATLAB: \texttt{filter(b,a,x)}. They introduce a \textbf{phase shift}, i.e.\ a frequency-dependent delay.
+  \item \textbf{Non-causal filters}: also depend on the future. In MATLAB: \texttt{filtfilt(b,a,x)}, which filters forward and then backward: zero phase but doubled effective order.
+  \item \textbf{Only causal filters can be used for online processing.}
+  \item \textbf{Edge effects}: at the beginning and end of the signal the filter is not at steady state (transients). On short windows, such as the ring buffer, the problem is serious.
+  \item \textbf{Artifact injection}: a large artifact (e.g.\ a blink) is ``smeared'' in time by the filter's impulse response; with \texttt{filtfilt} even \emph{before} the event.
+\end{itemize}
+\begin{attenzione}[Offline versus online]
+The labs use \texttt{filtfilt} (in \texttt{bandpassRuns}) because the analysis is offline and the phase delay should be avoided. An online BMI cannot do this:
+it must use \texttt{filter} and keep the filter state from one chunk to the next (\texttt{[y, zf] = filter(b, a, x, zi)}), otherwise each chunk introduces an edge transient.
+\end{attenzione}
+
+\section{Applications of MI BMIs}
+Leeb et al.\ (Artificial Intelligence in Medicine, 2013): users with motor disabilities, also outside the lab, use an MI BMI to control a \textbf{telepresence robot},
+a \textbf{speller} and a \textbf{powered wheelchair}. Users can be trained to use an MI BMI.
+
+\begin{libro}[\sez{9.1.1} -- Graz and Berlin]
+\begin{itemize}
+  \item \textbf{Graz} (Pfurtscheller): contralateral ERD and ipsilateral ERS during hand imagery. Comparing three feature extraction methods with LDA
+  (band power, AAR parameters, CSP), CSP gave the lowest errors (1.8\%, 6.8\%, 12.5\%). ITR up to 17 bit/min.
+  \item \textbf{Berlin BCI} (Blankertz et al., 2008): with a lot of machine learning, training is reduced. In a calibration session the best 2 of 3 classes
+  (left/right hand, foot) and the frequency band are chosen with $r^2$, then CSP and LDA are applied. 8 of 14 naïve subjects exceed 84\% already in the first session.
+  \item 15--30\% of subjects cannot control a rhythm-based BCI (\emph{BCI illiteracy}, \sez{9.3}).
+\end{itemize}
+\end{libro}
+
+\section{Cognitive BMIs}
+\subsection{Slow cortical potentials and operant conditioning}
+\begin{itemize}
+  \item SCPs belong to the family of event-related potentials: slow shifts of the potential (from hundreds of ms to seconds).
+  \item When tied to a stimulus they appear about 500 ms after it; they are \emph{gradual} changes of the EEG signal.
+  \item \textbf{SCPs can be trained}, with feedback and \emph{operant conditioning} (Birbaumer et al., Nature 1999).
+\end{itemize}
+
+\begin{libro}[\sez{9.1.2} Slow cortical potentials]
+SCPs are slow, non-movement-related changes lasting from 300 ms to several seconds; they reflect the mobilization of excitation (negativity) or inhibition (positivity)
+in cortical populations, driven by thalamic inputs. Birbaumer's \emph{Thought Translation Device} (TTD) uses Cz referenced to the mastoids:
+the vertical cursor position is proportional to the difference between the mean amplitude of the last 500 ms and that of a baseline just before it.
+ALS patients, after \emph{months} of training, reached 70--80\% in a binary spelling task. Slower than rhythm-based BCIs, but working even in completely paralysed patients.
+\end{libro}
+
+\subsection{Readiness potential}
+\begin{itemize}
+  \item Slow negative shift over the \textbf{contralateral} motor area, starting \textbf{500--600 ms before} movement onset.
+  \item No ``reference period'' is needed as for ERD: the shape of the potential is analysed.
+  \item It is extracted with a \textbf{low-pass} filter (e.g.\ below 4 Hz) (Blankertz et al., 2003).
+\end{itemize}
+
+\begin{libro}[\sez{9.1.3} Movement-related potentials]
+\emph{Movement-related potentials} (MRP, \emph{Bereitschaftspotential}) change their scalp distribution depending on the body part: the BP for the left
+or right arm is strongly lateralized, so it reveals \emph{whether} a movement is about to happen and also \emph{which} side. They are small and hard to detect.
+While ERD would reflect changes in background oscillatory activity over large areas, MRPs would represent specific responses of SMA and M1.
+An interesting use is the \emph{asynchronous switch} (LF-ASD, Mason \& Birch 2000): 1--4 Hz filter and wavelets to recognize when the user wants to switch from rest to control.
+\end{libro}
+
+\subsection{Anticipation potentials (CNV)}
+\textbf{Anticipation} increases the efficiency of a cognitive process by partially pre-activating the neural substrates involved.
+The \textbf{Contingent Negative Variation} (CNV) appears between a warning signal (S1) and an imperative signal (S2) (Gangadhar et al., IEEE TBME 2009):
+\begin{itemize}
+  \item GO/NOGO trials; the subject waits for the first cue (S1);
+  \item if the cue is green they must press a button when the red circle appears (S2); otherwise they must stay at rest;
+  \item in GO trials a slowly growing negativity develops between S1 and S2.
+\end{itemize}
+\paragraph{First results.} CAR spatial filter; slow temporal filter \textbf{[0.1--1] Hz}; polynomial features; QDA classifier; average over 6 of 9 naïve subjects.
+Is the 0.1--1 Hz filter a problem? Yes, potentially: with such low frequencies long windows are needed (long transients, strong dependence on drift)
+and the delay of a causal filter is large. Adequate training could improve recognition, as early neurofeedback experiments suggested.
+
+\paragraph{Faster recognition: TAC.} One still has to wait 4--5 s to decode anticipation. \textbf{Time Aggregation of Classification} (TAC)
+combines the classifier outputs over time: it improves recognition and speeds up decisions (on average about 50\% of the decisions within the first 2 s).
+It is a form of \textbf{evidence accumulation} (Chapter~\ref{ch:L11}).
+
+\paragraph{Anticipation while driving.} Khaliliardali et al.\ (EMBC 2012; J.\ Neural Eng.\ 2015): detecting or anticipating whether the driver will press the brake or the accelerator.
+Grand-average ERP on Cz (0.1--1 Hz, CAR + additional spatial filter), control EMG, QDA: the AUC rises above chance already before the action in \emph{brake} and \emph{drive} trials.
+
+\subsection{Covert visuospatial attention (CVSA)}
+\begin{itemize}
+  \item Attention is shifted to a peripheral point of the visual field \textbf{without moving the eyes}.
+  \item Neural correlate: parieto-occipital \textbf{$\alpha$ lateralization}. $\alpha$ decreases over the hemisphere contralateral to the attended side and increases over the ipsilateral one.
+  \item Phases of attention: orienting, sustaining.
+  \item A closed-loop CVSA BMI is possible (Tonin, Leeb, Millán, J.\ Neural Eng.\ 2012; Tonin et al., 2013): the user controls the device by shifting attention.
+\end{itemize}
+
+\paragraph{CVSA in sport (Jeunet, Tonin, Albert et al., Sci.\ Rep.\ 2020).} 17 goalkeepers (Ligue 1 and regional leagues):
+\begin{itemize}
+  \item from the EEG one can recognize \textbf{where} the goalkeeper is attending;
+  \item a CVSA BMI can be used to train peripheral attention;
+  \item there is a correlation between behavioural performance and neural markers ($\alpha$ rhythms).
+\end{itemize}
+
+\begin{libro}[\sez{9.1.5} BCIs based on cognitive tasks]
+Distinct cognitive tasks can be used (mental arithmetic, figure rotation, letter composition, searching for words with the same initial) that activate different areas.
+Anderson \& Sijercic (1996): 5 tasks, AR models + neural networks, accuracies 38--71\% (chance 20\%). Galán, Millán et al.\ (2008): 3 tasks (word search, relaxation,
+left-hand MI) to drive a simulated wheelchair, with subject-specific channel--frequency features and a Gaussian classifier. Less ``natural'' than MI, but it works.
+\end{libro}
+
+\section{Summary}
+\begin{itemize}
+  \item No exogenous stimulation, no phase-locking.
+  \item ERD/ERS: always \textbf{relative to a baseline}.
+  \item SMR and MI BMIs: high spectral and spatial specificity; they rely on the modulation of EEG \textbf{power} (log band power).
+  \item Other self-paced BMIs rely on the modulation of specific rhythms or potentials (SCP, readiness potential, anticipation) or on specific mental tasks (CVSA).
+  \item \textbf{The user can be trained!}
+\end{itemize}

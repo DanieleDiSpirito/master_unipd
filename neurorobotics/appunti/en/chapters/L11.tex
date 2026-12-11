@@ -1,0 +1,173 @@
+\chapter{Control framework: evidence accumulation}\label{ch:L11}
+
+\begin{riassunto}
+From the classifier's probability stream to the command: why evidence must be accumulated; voting and moving average; \emph{exponential smoothing};
+the framework based on a \emph{dynamical system} (free force and BMI force); \emph{intentional non-control}.
+\end{riassunto}
+
+\section{The problem}
+At each frame (16 Hz) the classifier (Chapter~\ref{ch:L10}) produces a vector of posterior probabilities $\vect{pp}(t) = [p_1(t),\dots,p_{N_c}(t)]$, with $\sum_c p_c = 1$.
+This stream is \textbf{erratic}:
+\begin{itemize}
+  \item the single-sample accuracy is low (often 60--70\%), so many windows are misclassified;
+  \item probabilities jump from one frame to the next (noise, artifacts, non-stationarity, overlapping but still noisy windows);
+  \item sending $\argmax_c p_c(t)$ directly to the robot 16 times per second would produce chaotic and frustrating behaviour.
+\end{itemize}
+Solution: \textbf{integrate the posterior probabilities over time}, i.e.\ accumulate evidence about the user's intention. Characteristics of the framework:
+roughly a \textbf{low-pass filter}; a \textbf{transfer function}; one or more \textbf{thresholds} to determine the selected class;
+\textbf{reset to the uniform distribution} ($1/N_{classes}$) at the beginning of each trial.
+This gives rise to a new \textbf{trial-based} (or command) \textbf{accuracy}, different from the single-sample accuracy (based on the classifier output) and dependent on the accumulation parameters.
+
+In short, a \textbf{control framework} is needed that \emph{accumulates evidence} over time and delivers a command only when it is sufficiently confident.
+It is the same principle as averaging over several repetitions in the P300 (Chapter~\ref{ch:L05}), or TAC for anticipation (Chapter~\ref{ch:L06}).
+
+\section{Simple methods}
+\begin{itemize}
+  \item \textbf{Voting}: the decisions ($\argmax$) of the last $K$ frames are counted and the majority wins. Simple, but it throws away the confidence information.
+  \item \textbf{Moving average}: $D(t) = \frac1K\sum_{k=0}^{K-1}\vect{pp}(t-k)$ over a \emph{control buffer} (e.g.\ 0.5 s, i.e.\ 8 frames at 16 Hz).
+  Slide example: with probabilities 0.6; 0.3; 0.9; 0.2; 0.8; 0.7; 0.8; 0.6; 0.9 in the buffer the mean is about 0.64. It stabilizes the output, but all samples weigh the same and the window must be stored.
+  \item \textbf{Dynamical system} (Section~\ref{sec:dyn}).
+  \item \textbf{Threshold}: the command is delivered when $D_c(t)$ exceeds a threshold $\theta_c$ (e.g.\ 0.8--0.9), then it is reset.
+\end{itemize}
+
+\section{Exponential smoothing}
+\[
+\boxed{\;D(t) = \alpha\,D(t-1) + (1-\alpha)\,\vect{pp}(t)\;}
+\qquad \alpha\in[0,1].
+\]
+\begin{itemize}
+  \item $D(t)\in[0,1]$, but \textbf{$D(t)$ is not a probability}: it is an accumulated decision. $D$ is the \textbf{accumulated evidence} (e.g.\ for two classes $D\in[0,1]$ suffices, the probability of class 1).
+  \item It is a first-order IIR low-pass filter: $D(t) = (1-\alpha)\sum_{k\ge0}\alpha^k\,\vect{pp}(t-k)$. Past samples weigh \emph{exponentially less} and only the previous value needs to be stored.
+  \item \textbf{Large $\alpha$} (e.g.\ 0.97): very smooth, slow, stable; \textbf{small $\alpha$}: reactive but noisy. Time constant $\tau \approx \frac{\Delta t}{1-\alpha}$
+  (e.g.\ $\alpha=0.96$ at 16 Hz: $\tau\approx 0.0625/0.04 \approx \SI{1.6}{s}$).
+  \item At the beginning of each trial $D$ is \textbf{reset} to the neutral value $1/N_c$ (0.5 with two classes).
+  \item The command is delivered when $D$ reaches a threshold (e.g.\ $D \ge 0.9$ for one class, $D\le 0.1$ for the other).
+\end{itemize}
+\begin{attenzione}[two conventions for $\alpha$]
+Both forms appear in the slides: $D(t)=\alpha D(t-1)+(1-\alpha)pp(t)$ and $D(t)=(1-\alpha)D(t-1)+\alpha\,pp(t)$. In the first $\alpha$ is the weight of the \emph{memory}, in the second that of the \emph{new sample}.
+What matters is understanding which term multiplies the past.
+\end{attenzione}
+
+\subsection{Limitations of exponential smoothing}
+Rewriting the update (convention of slide 12, $y_t = \alpha x_t + (1-\alpha)y_{t-1}$):
+\[
+\Delta y_t = y_t - y_{t-1} = \alpha\,(x_t - y_{t-1}):
+\]
+the smaller $x_t - y_{t-1}$, the smaller the step. Consequences, with a classifier giving probabilities close to 1 during the task:
+\begin{itemize}
+  \item \textbf{exponential behaviour at the beginning} and \textbf{slow response at the end} (approaching 1 the steps become tiny);
+  \item \textbf{the full range} $[0,1]$ \textbf{is not exploited};
+  \item \textbf{a few misclassified samples} can produce large variations of the output signal.
+\end{itemize}
+The main drawbacks, which motivate a different framework, are:
+\begin{itemize}
+  \item \textbf{only discrete commands}: the output only serves to cross a threshold, not for continuous control;
+  \item \textbf{difficulty staying below threshold during rest}: at rest the classifier does not output 0.5, but jumps between 0 and 1 (bimodal output).
+\end{itemize}
+In more detail:
+\begin{itemize}
+  \item \textbf{There is no ``rest'' state}: with two classes, if the user does nothing, $D$ drifts towards one threshold or the other following the noise, and sooner or later an unwanted command is delivered.
+  \item Before changing decision, all the evidence accumulated in the opposite direction must be ``undone'': if $D$ is close to 0.85, switching to the other class takes a long time.
+  \item The reset at each trial presupposes a trial-based protocol; in free (asynchronous, self-paced) use there is no natural instant for the reset.
+\end{itemize}
+
+\section{Control framework based on a dynamical system}\label{sec:dyn}
+\textbf{Goals}: \emph{extend the working range} (continuous control) and \emph{support intentional non-control} (INC).
+The idea is to \textbf{disentangle the state of the system from the BMI output} and to define the system response carefully.
+Tonin et al.\ (2020) model the evidence $y\in[0,1]$ as the state of a dynamical system driven by two forces:
+\[
+\boxed{\;\Delta y_t = F_{free}(y_{t-1}) + F_{BMI}(x_t)\;},\qquad y_t = y_{t-1} + \Delta y_t,
+\]
+where $x_t$ is the classifier output probability (class 1) and $y_t\in[0,1]$ the control signal (possibly scaled by an integration step).
+The support $[0,1]$ is divided into three zones: \textbf{pushing} $[0,\,0.3]$ and $[0.7,\,1]$ (\emph{help in delivering}: near the extremes the system helps deliver the command) and
+\textbf{conservative} $[0.3,\,0.7]$ (\emph{avoiding oscillations}: in the middle the system avoids oscillations that would lead to wrong commands).
+
+\subsection{Free force \texorpdfstring{$F_{free}$}{Ffree}}
+It describes the behaviour of the system \emph{in the absence} of user input and depends \textbf{only on the current state}: $F_{free}=f(y_t)$. Recall that in a dynamical system
+a zero of $F$ with positive derivative is a \emph{repeller}, a zero with negative derivative an \emph{attractor}. Its shape has:
+\begin{itemize}
+  \item \textbf{attractors} (stable zeros, $F'<0$) at $y=0$, $y=0.5$, $y=1$;
+  \item \textbf{repellers} (unstable zeros, $F'>0$) around $y\approx0.3$ and $y\approx0.7$.
+\end{itemize}
+Effect: if the evidence is close to 0.5 (indecision), the system \textbf{returns to the centre}, which is the rest state; if it crosses a repeller, it is \textbf{pulled towards the command} (0 or 1).
+One can think of a \emph{potential} $U(y) = -\int F_{free}\,dy$ with three ``valleys'' (0; 0.5; 1) separated by two ``hills'' (about 0.3 and 0.7): the ball rolls towards the nearest valley.
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=0.55\textwidth,height=5cm,xlabel={$y$},ylabel={$F_{free}(y)$},xmin=0,xmax=1,ymin=-1.2,ymax=1.2,
+  axis lines=middle, every axis x label/.style={at={(current axis.right of origin)},anchor=west},
+  xtick={0,0.3,0.5,0.7,1},ytick=\empty, samples=200]
+\addplot[blue,thick,domain=0:1] {-270*x*(x-0.3)*(x-0.5)*(x-0.7)*(x-1)};
+\addplot[only marks,mark=*,green!50!black] coordinates {(0,0) (0.5,0) (1,0)};
+\addplot[only marks,mark=o,red,thick] coordinates {(0.3,0) (0.7,0)};
+\end{axis}
+\end{tikzpicture}
+\hspace{4mm}
+\begin{tikzpicture}
+\begin{axis}[width=0.42\textwidth,height=5cm,xlabel={$x$},ylabel={$F_{BMI}(x)$},xmin=0,xmax=1,ymin=-1.2,ymax=1.2,
+  axis lines=middle, every axis x label/.style={at={(current axis.right of origin)},anchor=west},
+  xtick={0,0.3,0.5,0.7,1},ytick=\empty, samples=200]
+\addplot[orange,thick,domain=0:1] {7*(x-0.5)^3 + 0.25*(x-0.5)};
+\end{axis}
+\end{tikzpicture}
+
+\small{Qualitative shapes: left $F_{free}$ (\textcolor{green!50!black}{$\bullet$} attractors, \textcolor{red}{$\circ$} repellers); right $F_{BMI}$.}
+\end{center}
+
+\subsection{BMI force \texorpdfstring{$F_{BMI}$}{FBMI}}
+It translates the classifier output into a push on $y$ and depends \textbf{only on the BMI output}: $F_{BMI}=f(x_t)$ (it is a \emph{transfer function}).
+\begin{itemize}
+  \item $x>0.5$ pushes towards 1, $x<0.5$ pushes towards 0;
+  \item \textbf{cubic-like} shape: near $x=0.5$ (uncertain classifier) the force is almost zero, so noise does not move the state;
+  very confident probabilities (close to 0 or 1) produce a strong force, able to overcome the repeller.
+\end{itemize}
+The force parameters (barrier height, gains, repeller positions) are tuned for the user: high barriers make the system more conservative, low ones more reactive.
+
+\subsection{Intentional non-control (INC)}
+This is the main advantage. When the user \emph{does not want} to give commands (resting, looking at the scene, talking), the classifier produces probabilities around 0.5 or oscillating ones:
+$F_{BMI}$ is small and $F_{free}$ brings the state back to 0.5, hence \textbf{no command}. With exponential smoothing, instead, the drift would produce false commands.
+Moreover, the system needs no reset: after a command the state can be brought back to 0.5 and the central attractor keeps it there.
+
+\subsection{Behaviour compared (slide 21)}
+Same classifier output, delivery threshold at 0.7:
+\begin{itemize}
+  \item \textbf{during the task} the output is concentrated near 1. Exponential smoothing reaches the threshold in \SI{1.31}{s} and then oscillates between 0.8 and 0.95;
+  dynamic control reaches it in \SI{1.12}{s} and settles stably at about 1;
+  \item \textbf{during rest} the output is bimodal (peaks near 0 and near 1, i.e.\ the classifier ``jumps''). Exponential smoothing crosses the threshold several times
+  (\SI{1.31}{s} and then false commands at 3.44; 6.69; 8.31; 16.4 s), while dynamic control stays around 0.5 and \textbf{delivers no command}.
+\end{itemize}
+
+\subsection{Results (Tonin et al., 2020)}
+\emph{The Role of the Control Framework for Continuous Teleoperation of a BMI-Driven Mobile Robot} (IEEE Trans.\ Robotics 36(1), 2020).
+\textbf{13 healthy subjects}, 2-class MI BMI (\emph{both hands} vs \emph{both feet}), teleoperation of a mobile robot with two control modalities, \textbf{discrete} and \textbf{continuous}.
+Compared with exponential smoothing, the new framework guarantees:
+\begin{itemize}
+  \item \textbf{more precision} in navigation ($p<0.05$);
+  \item \textbf{more accuracy} in navigation ($p<0.05$);
+  \item \textbf{faster} navigation.
+\end{itemize}
+Take-home message of the lecture: \textbf{the control framework plays a key role in BMI-driven devices}, for the same decoder.
+See also Leeb et al., \emph{Towards Independence: A BCI Telepresence Robot for People With Severe Motor Disabilities}, Proc.\ IEEE 2015.
+
+\begin{libro}[connections]
+\begin{itemize}
+  \item \sez{4.4.4} \textbf{Bayesian filters}: the hidden state (the intent) is estimated recursively by combining a transition model (\emph{prediction}) with the likelihood of the new observation (\emph{update}).
+  Exponential smoothing is a very simple version of this idea; the dynamical system adds a non-trivial \emph{transition model} ($F_{free}$).
+  \item \sez{9.1.3} \textbf{LF-ASD} (Mason \& Birch): an \emph{asynchronous switch} that distinguishes intentional control from the rest state, i.e.\ the same problem as INC.
+  \item \sez{9.1.4} SSVEP BCIs require several consecutive detections (e.g.\ 4) of the same frequency before delivering a command: a form of evidence accumulation.
+\end{itemize}
+\end{libro}
+
+\begin{lab}[Online runs in the dataset]
+In the \file{gdfs/} folder the online files have the suffixes \file{.ema} and \file{.dynamic}: the online runs were acquired with the two control frameworks,
+exponential moving average (exponential smoothing) versus dynamical system.
+Events 897 (hit) and 898 (miss) of the dataset are the trial outcomes: a trial is a hit if the accumulated evidence reaches the threshold of the correct class.
+The \emph{per-command} accuracy computed from these events is the \emph{command accuracy} of Chapter~\ref{ch:L10}, usually much higher than the single-sample accuracy.
+\end{lab}
+
+\section{Summary}
+\begin{itemize}
+  \item The raw classifier output is too noisy to control a device: evidence must be accumulated.
+  \item Exponential smoothing: simple and effective, but it does not handle rest and requires a reset.
+  \item Dynamical system: free force (attractors at 0; 0.5; 1) + BMI force (cubic). It handles intentional non-control and requires no reset.
+\end{itemize}

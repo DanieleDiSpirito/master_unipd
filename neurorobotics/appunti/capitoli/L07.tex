@@ -1,0 +1,323 @@
+\chapter{Strumenti di processing per le BMI}\label{ch:L07}
+
+\begin{riassunto}
+Detrending; filtri spaziali data-independent (re-referencing, CAR, Laplaciano, soluzione inversa) e data-dependent (CSP, ICA);
+filtri temporali IIR; log band power; densità spettrale di potenza (PSD), metodo di Welch, spettrogramma e vincoli real-time; dal dato 2D al dato 3D.
+\end{riassunto}
+
+Tutti questi strumenti stanno nel blocco di \emph{(pre-)processing} della pipeline (Capitolo~\ref{ch:L04}). Online lavorano sulla finestra del ring buffer
+(es. 512 campioni) e devono concludersi entro il frame (\SI{62.5}{ms}).
+
+\section{Detrending}
+\begin{itemize}
+  \item L'EEG è spesso affetto da una \textbf{deriva lenta} (\emph{drift}), indipendente da canale a canale: potenziali elettrochimici all'interfaccia elettrodo--gel--pelle, sudorazione, movimenti.
+  \item Succede se l'amplificatore \textbf{non ha un passa-alto hardware} (es. $>0{,}1$ Hz), cioè negli amplificatori DC-coupled.
+  \item In teoria il drift non influisce sulle analisi in frequenza, perché sta sotto 0,1 Hz e le bande d'interesse sono molto più alte. \textbf{Ma}: su finestre finite un trend lineare ha uno spettro
+  che si allarga (leakage) e satura la dinamica; inoltre filtri e stime spettrali soffrono di grandi offset.
+  \item Metodi: \textbf{re-referencing} (togliere la componente comune) e \textbf{filtro passa-alto} con taglio a circa 0,1 Hz. Su finestre brevi si può anche sottrarre la media o un trend lineare (\texttt{detrend}).
+\end{itemize}
+\begin{attenzione}[de Cheveigné et al., NeuroImage 2018]
+I filtri passa-alto possono \textbf{cambiare profondamente la natura del segnale}: distorcono le componenti lente (ERP, SCP) e un artefatto ampio produce oscillazioni spurie.
+Bisogna sapere cosa si fa ai dati: \emph{no blind analyses}. Inoltre un passa-alto a 0,1 Hz ha una risposta impulsiva lunghissima, quindi servono finestre di dati lunghe.
+\end{attenzione}
+
+\section{Filtri spaziali}
+\subsection{Specificità spaziale di ERD/ERS}
+ERD/ERS hanno alta specificità \emph{spettrale} ($\mu$ 8--12 Hz, $\beta$ rebound 22--28 Hz) e alta specificità \emph{spaziale}
+(corteccia motoria primaria, somatosensoriale, parietale): mano destra su C3, mano sinistra su C4, piedi su Cz.
+Ma l'EEG soffre di \textbf{blur spaziale}: per conduzione di volume ogni elettrodo vede una miscela di sorgenti lontane.
+Come aumentare la specificità spaziale? Con i filtri spaziali.
+\begin{itemize}
+  \item Riducono il blur ed evidenziano alcune componenti; un filtro spaziale \emph{passa-alto} enfatizza le componenti con distribuzione molto \emph{focale}.
+  \item Due famiglie:
+  \begin{itemize}
+    \item \textbf{data-independent}: re-referencing, CAR, Laplaciano (pesi fissati dalla geometria);
+    \item \textbf{data-dependent}: ICA, CSP (pesi stimati dai dati, nel caso del CSP anche dalle etichette).
+  \end{itemize}
+\end{itemize}
+
+\paragraph{Mappe $r^2$.} Per confrontare i filtri si usano topografie di $r^2$: la \emph{proporzione della varianza della feature spiegata dall'intento dell'utente}
+(McFarland et al., 1997). Con CAR e Laplaciano le mappe $r^2$ sono più focali e con valori più alti rispetto al riferimento all'orecchio.
+\begin{libro}[\sez{8.1.2} -- il coefficiente di determinazione]
+$r^2$ è il quadrato del coefficiente di correlazione tra il valore della feature e l'etichetta di classe (es. 0 = riposo, 1 = compito).
+``Misura la frazione della varianza della feature spiegata dal compito, cioè quanto controllo ha il soggetto su quella feature.'' È anche un criterio di selezione delle feature (Capitolo~\ref{ch:L09}).
+\end{libro}
+
+\subsection{Re-referencing}
+Il potenziale si misura sempre rispetto a un riferimento; di solito il re-referencing è già fatto nell'amplificatore:
+\[
+e_i^{REF} = e_i - e_{REF}.
+\]
+Ipotesi: il segnale di riferimento è \emph{pulito}, cioè non contiene attività di interesse. Se il riferimento è attivo, la sua attività compare (invertita) su tutti i canali.
+Riferimenti tipici: mastoidi (collegate), lobo dell'orecchio, naso, Cz.
+
+\subsection{Common Average Reference (CAR)}
+\[
+e_i^{CAR} = e_i - \frac1N\sum_{j=1}^{N} e_j,
+\]
+con $e_i$ potenziale grezzo dell'elettrodo $i$ e $N$ numero di elettrodi.
+\begin{itemize}
+  \item Riduce l'attività \textbf{comune} a tutti i canali (rumore ambientale, riferimento sporco).
+  \item Molto usato per i \textbf{potenziali evocati}.
+  \item Possibile \textbf{iniezione di artefatti}: un artefatto ampio su un solo canale entra nella media e quindi in \emph{tutti} i canali, diviso per $N$.
+  \item Funziona bene se gli elettrodi coprono tutto lo scalpo in modo denso: con pochi canali concentrati in una zona (come i nostri 16 centrali) la media non è ``neutra'' e contiene attività d'interesse.
+\end{itemize}
+
+\subsection{Laplaciano}
+Metodo alle differenze finite che approssima la \textbf{derivata seconda spaziale} del potenziale, sottraendo l'attività media degli elettrodi vicini:
+\[
+e_i^{LAP} = e_i - \sum_{j\in S_i} h_{ij}\,e_j,\qquad h_{ij} = \frac{1/d_{ij}}{\sum_{k\in S_i}1/d_{ik}},
+\]
+dove $S_i$ è l'insieme dei vicini di $i$ e $d_{ij}$ la distanza tra gli elettrodi. Con vicini equidistanti $h_{ij}=1/|S_i|$.
+\begin{itemize}
+  \item La derivata seconda spaziale è proporzionale alla densità di corrente radiale sotto l'elettrodo: il Laplaciano è un \textbf{passa-alto spaziale}, che toglie le componenti larghe e conserva quelle focali.
+  \item \emph{Small Laplacian}: vicini a distanza minima (es. C3 $\leftarrow$ FC3, C1, CP3, C5); \emph{large Laplacian}: vicini a distanza doppia (Wolpaw).
+  \item Molto usato per evidenziare la localizzazione spaziale degli \textbf{SMR}.
+\end{itemize}
+
+\begin{libro}[\sez{4.5.1} Bipolar, Laplacian, and common average referencing]
+Tre filtri base: \textbf{bipolare} $s_{ij}=s_i-s_j$ (differenza di potenziale tra due elettrodi, es. FC3--CP3 nei primi sistemi Wadsworth); \textbf{Laplaciano},
+cioè $s_i$ meno la media dei 4 vicini ortogonali; \textbf{CAR}, cioè $s_i$ meno la media di tutti. Laplaciano e CAR sottraggono l'attività comune, ad esempio quella muscolare,
+evidenziando l'attività locale.
+\end{libro}
+
+\subsection{Formulazione matriciale}
+CAR e Laplaciano sono indipendenti dai dati e dal tempo: sono \textbf{trasformazioni lineari} dei canali, applicabili direttamente online.
+In forma matriciale, con i dati $[\text{campioni}\times\text{canali}]$:
+\[
+S_{LAP} = S_{RAW}\cdot M_{LAP},\qquad M_{LAP}\in\R^{N_{ch}\times N_{ch}}.
+\]
+La colonna $i$ della maschera contiene $1$ in posizione $i$ e $-1/N_{neigh}$ in corrispondenza dei vicini, $0$ altrove (in MATLAB, con $A$ di dimensione $n\times p$ e $B$ di dimensione $p\times m$, $AB$ è $n\times m$).
+Analogamente per la CAR: $M_{CAR} = I - \frac1N\mathbf 1\mathbf 1\T$.
+\begin{lab}[HW1, HW2 -- \texttt{laplacian16.mat}]
+In \file{hw1} e \file{hw2} il Laplaciano si applica con una sola riga:
+\begin{lstlisting}
+L = load('laplacian16.mat'); lap = L.lap;   % [16 x 16]
+s_lap = s(:, 1:16) * lap;                    % [samples x 16] * [16 x 16]
+\end{lstlisting}
+Prima va tolto il 17° canale (trigger) e bisogna controllare che l'ordine dei canali sia quello atteso dalla maschera (\texttt{channelIndex}).
+\end{lab}
+
+\subsection{Soluzione inversa}
+L'EEG ha sempre pochi canali. Si possono ricostruire le \emph{sorgenti} corticali? Sì, con delle ipotesi. Il problema diretto (\emph{forward}) è
+\[
+A\,\vect x + \vect n = \vect{eeg},
+\]
+con $\vect x$ attività delle $N$ sorgenti (dipoli) nel cervello, $A$ matrice di trasformazione (\emph{lead field}, $M\times N$), $\vect n$ rumore, $M$ canali.
+\begin{itemize}
+  \item Ipotesi: trasformazione \textbf{lineare}. Se è nota la forma del mantello corticale (e quindi l'orientamento dei dipoli, perpendicolare alla corteccia), resta da stimare solo l'\emph{intensità} scalare di ogni dipolo.
+  \item $A$ si calcola a priori da modelli generali della testa (o da una MRI del soggetto).
+  \item Il problema inverso è trovare $W$ tale che $\hat{\vect x} = W\,\vect{eeg}$. Poiché $N\gg M$ (migliaia di dipoli, decine di elettrodi) il problema è \textbf{mal posto}: non ha soluzione unica e serve una regolarizzazione.
+  \item Approcci: \textbf{weighted minimum norm} (WMN): tra tutte le soluzioni compatibili si sceglie quella a energia minima,
+  $W = RA\T(ARA\T + \lambda C_n)^{-1}$; \textbf{Laplacian-weighted minimum norm} (LORETA: soluzione spazialmente liscia); \textbf{distributed inverse modeling} vincolato da fMRI.
+  \item Si passa da pochi elettrodi a molti dipoli (voxel), con risoluzione spaziale maggiore. Poiché $W$ si calcola una volta sola, si può usare online (Cincotti, Babiloni et al., 2000--2005).
+\end{itemize}
+
+\subsection{Common Spatial Patterns (CSP)}
+Con due classi le distribuzioni dei dati si sovrappongono in entrambe le dimensioni originali e sono difficili da classificare.
+Il CSP trova una trasformazione in cui ogni dimensione è più discriminante:
+\begin{itemize}
+  \item \textbf{massimizza la varianza} lungo una direzione per una classe e \textbf{la minimizza} per l'altra;
+  \item filtro calcolato in \textbf{calibrazione} (servono le etichette: metodo \emph{supervisionato});
+  \item maschera CSP poi applicata ai dati online, come per il Laplaciano (moltiplicazione matriciale).
+\end{itemize}
+\begin{libro}[\sez{4.5.4} Common Spatial Patterns]
+Siano $X_{c,i}$ i trial (matrici $N_{ch}\times T$, centrate e filtrate passa-banda) della classe $c\in\{1,2\}$. Si stimano le covarianze di classe
+\[
+R_c = \frac{1}{n_c}\sum_i \frac{X_{c,i}X_{c,i}\T}{\tr(X_{c,i}X_{c,i}\T)}.
+\]
+Si cerca $W$ tale che $W\T R_1 W = \Lambda_1$ e $W\T R_2 W = \Lambda_2$, entrambe diagonali con $\Lambda_1 + \Lambda_2 = I$, risolvendo il problema agli autovalori generalizzato
+\[
+R_1\,\vect w = \lambda\,(R_1 + R_2)\,\vect w.
+\]
+Per ogni filtro $\vect w_j$ vale $\lambda_1^j + \lambda_2^j = 1$: un $\lambda_1^j$ vicino a 1 significa varianza alta per la classe 1 e bassa per la classe 2, e viceversa.
+Poiché la varianza di un segnale filtrato in banda \emph{è} la sua potenza in quella banda, il CSP massimizza proprio la discriminabilità delle feature di potenza usate nelle BCI MI.
+Si usano gli autovettori agli estremi dello spettro (es. 3 + 3) e come feature il $\log\var(\vect w_j\T X)$. A Graz il CSP ha battuto band power e AAR (Ramoser et al., 2000).
+\end{libro}
+\begin{attenzione}
+Il CSP è sensibile agli outlier (usa covarianze) e va calcolato \emph{solo} sul training set: calcolarlo su tutti i dati e poi fare cross-validation è \emph{circolare} (Capitolo~\ref{ch:L10}).
+\end{attenzione}
+
+\subsection{Independent Component Analysis (ICA)}
+\paragraph{Il problema del cocktail party.} In una stanza parlano tre persone ($S_1,S_2,S_3$) e tre microfoni registrano ciascuno una \emph{somma pesata} delle voci.
+Si possono ricostruire le singole voci conoscendo solo le registrazioni? Per l'EEG le ``voci'' sono l'attività neurale, i blink oculari, l'attività muscolare\dots: è un problema di \textbf{Blind Source Separation} (BSS).
+\[
+\vect x = M\vect y \quad(\text{miscelazione}),\qquad \vect a = W\vect x\quad(\text{separazione}),\qquad W\approx M^{-1}.
+\]
+\begin{libro}[\sez{4.5.2}, \sez{4.5.3} -- PCA e ICA]
+La \textbf{PCA} trova le direzioni di massima varianza (autovettori della matrice di covarianza $A$: $A\vect v=\lambda\vect v$) e produce componenti \emph{decorrelate},
+utili per ridurre la dimensionalità. Ma decorrelazione non vuol dire indipendenza: possono restare dipendenze di ordine superiore ($\E[a_1^2a_2^2]\ne\E[a_1^2]\E[a_2^2]$).
+L'\textbf{ICA} cerca $W$ tale che le componenti di $\vect a$ siano \emph{massimamente indipendenti}. Algoritmi: \textbf{Infomax} (Bell \& Sejnowski, minimizza l'informazione mutua)
+e \textbf{FastICA} (Hyvärinen). Sfruttano il teorema del limite centrale: le miscele tendono alla gaussianità, quindi si cercano proiezioni \emph{non gaussiane} (super-gaussiane, ``spigolose'').
+A differenza della PCA, le righe di $W$ non devono essere ortogonali. Usi nelle BCI: feature, isolamento dei ritmi e soprattutto \textbf{rimozione degli artefatti} (\sez{4.6.5}).
+Si azzerano le componenti di EOG/EMG e si riproietta sullo scalpo con $W^{-1}$.
+\end{libro}
+
+\paragraph{ICA con EEGLAB: rimozione dei blink} (Delorme \& Makeig, 2004).
+\begin{enumerate}
+  \item si stima $W$ (\texttt{runica}) sui dati continui;
+  \item si ispezionano le componenti (topografia, decorso temporale, spettro): un blink ha topografia frontale e picchi lenti e ampi, un muscolo ha topografia temporale e spettro ad alta frequenza;
+  \item si rimuovono le componenti artefattuali e si ricostruisce il segnale.
+\end{enumerate}
+\begin{attenzione}
+Ricorda che l'ICA \textbf{modifica fortemente il segnale EEG originale}. Va usata con cautela e documentata. Inoltre richiede molti dati, è lenta e non è banale applicarla online.
+\end{attenzione}
+
+\begin{libro}[\sez{4.6} Artifact reduction techniques]
+Oltre all'ICA il libro descrive: \textbf{thresholding} (si scartano le epoche in cui EOG/EMG superano una soglia, ma è semplice e incompleto);
+\textbf{band-stop/notch} (es. 49--51 Hz per la rete; utile solo se l'artefatto non si sovrappone alla banda utile);
+\textbf{modelli lineari} $EEG_i(t)=EEG_i^{true}(t)+K\cdot EOG(t)$ con $K$ stimato ai minimi quadrati; \textbf{PCA} (meno efficace se artefatto e segnale sono correlati).
+\end{libro}
+
+\section{Filtri tempo-frequenza}
+\subsection{Filtri IIR}
+Per l'EEG si usano generalmente filtri \textbf{IIR} (\emph{Infinite Impulse Response}): Butterworth (risposta massimamente piatta in banda passante) e Chebyshev (transizione più ripida, con ripple).
+\begin{itemize}
+  \item richiedono \textbf{retroazione}: sono ricorsivi;
+  \item sono \textbf{più efficienti} dei FIR: a parità di selettività richiedono un ordine molto più basso;
+  \item possono essere \textbf{instabili} (poli fuori dal cerchio unitario, problemi numerici ad alti ordini e bande strette);
+  \item hanno \textbf{fase non lineare}: componenti a frequenze diverse subiscono ritardi diversi e la forma d'onda si distorce. Da qui l'uso di \texttt{filtfilt} offline.
+\end{itemize}
+Un IIR di ordine $N$ calcola l'uscita come somma pesata degli ingressi e delle uscite più recenti:
+\[
+y[n] = \sum_{i=0}^{N} b_i\,x[n-i] \;-\; \sum_{i=1}^{N} a_i\,y[n-i],
+\qquad
+H(z) = \frac{\sum_{i=0}^{N}b_iz^{-i}}{1+\sum_{i=1}^{N}a_iz^{-i}}.
+\]
+\begin{attenzione}[refuso nelle slide]
+Nella slide la prima sommatoria è scritta con $x[n-1]$: è $x[n-i]$. Il segno dei termini in $a_i$ dipende dalla convenzione: in MATLAB (\texttt{filter(b,a,x)}) è $a_0 y[n] = \sum b_i x[n-i] - \sum_{i\ge1} a_i y[n-i]$.
+\end{attenzione}
+I FIR ($a_i=0$) sono sempre stabili e possono avere fase lineare (ritardo costante), ma richiedono ordini elevati.
+
+\subsection{Usi dei filtri temporali nell'EEG}
+\begin{itemize}
+  \item togliere le componenti lente (detrending): \textbf{passa-alto}, che richiede finestre di dati lunghe;
+  \item togliere le componenti veloci (rumore, EMG): \textbf{passa-basso};
+  \item togliere una frequenza specifica (rete a 50 Hz): \textbf{notch};
+  \item selezionare bande specifiche ($\alpha$, $\beta$, $\mu$): \textbf{passa-banda}.
+\end{itemize}
+
+\section{Log band power}
+Ripresa dal Capitolo~\ref{ch:L06}: passa-banda (Butterworth ordine 5, es. 10--12 Hz) $\to$ quadrato $\to$ media su 1 s $\to$ logaritmo.
+Il risultato \texttt{power(t)} ha dimensione $[\text{campioni}\times\text{canali}]$: è ancora un dato 2D.
+
+\section{Densità spettrale di potenza (PSD)}
+\subsection{Perché più risoluzione spettrale}
+Ricapitolando: i compiti MI cambiano la potenza dell'EEG; riferita alla baseline, questa variazione dà ERD/ERS
+($100\cdot\frac{A-R}{R}$ oppure $\log\frac AR$). Le variazioni sono localizzate (M1, S1): il filtro spaziale aumenta la localizzazione; il passa-banda estrae la potenza in bande fisse.
+Ma prendiamo la banda $\mu$:
+\begin{itemize}
+  \item un ERD/ERS netto può comparire solo dopo la media;
+  \item il soggetto può aver imparato a modulare solo \textbf{alcune sotto-bande}, non tutta la $\mu$;
+  \item le sotto-bande modulate sono strettamente \textbf{soggetto-specifiche}.
+\end{itemize}
+Quindi bisogna identificare ed estrarre solo le sotto-bande discriminanti: serve la potenza \emph{per ogni frequenza}, cioè la PSD.
+
+\subsection{Definizione}
+Per un processo stazionario la PSD è la trasformata di Fourier dell'autocorrelazione (teorema di Wiener--Khinchin):
+\[
+S_{xx}(\omega) = \mathcal F\{r_{xx}\}(\omega) = \frac{1}{2\pi}\int_{-\infty}^{\infty} r_{xx}(\tau)\,e^{-i\omega\tau}\,d\tau,
+\qquad r_{xx}(\tau)=\E[x(t)x(t+\tau)].
+\]
+In teoria servirebbe un tempo infinito per calcolarla esattamente; in pratica la si \emph{stima} su dati finiti, per esempio con il metodo di Welch.
+E siccome l'EEG non è stazionario serve una stima \emph{nel tempo}: lo \textbf{spettrogramma}.
+
+\begin{libro}[\sez{4.2} Frequency domain analysis]
+La DFT di $T$ campioni è $C(n)=\sum_{t=0}^{T-1}S(t)e^{-j2\pi nt/T}$; ampiezza $A(n)=\sqrt{\mathrm{Re}^2+\mathrm{Im}^2}$, fase $\phi(n)=\atantwo(\mathrm{Im},\mathrm{Re})$,
+potenza $P(n)=A(n)^2$. La FFT (Cooley--Tukey) la calcola in $O(T\log T)$ invece che in $O(T^2)$. Le \emph{spectral features} sono la potenza in una banda, scelta a priori,
+con un \emph{motor screening} o lasciando che un algoritmo selezioni le feature migliori (\sez{4.2.4}).
+La \textbf{STFT} (Fourier su finestre brevi) pone un compromesso: finestre corte danno buona risoluzione temporale e cattiva in frequenza, e viceversa ($\Delta f = 1/T_{win}$).
+Le \textbf{wavelet} (\sez{4.3}) usano basi scalate e traslate di una \emph{mother wavelet} (Morlet, Mexican hat) per avere risoluzioni diverse a scale diverse.
+Il libro cita anche i parametri di \textbf{Hjorth} (activity, mobility, complexity), la dimensione frattale e i modelli \textbf{AR}/AAR ($x_t=\sum_i a_ix_{t-i}+\varepsilon$) come feature nel dominio del tempo.
+\end{libro}
+
+\subsection{Il metodo di Welch}
+\begin{enumerate}
+  \item si prende una porzione di segnale (finestra);
+  \item la si divide in \textbf{segmenti sovrapposti};
+  \item ogni segmento viene moltiplicato per una finestra (es. Hamming), per ridurre il leakage;
+  \item si calcola la FFT di ogni segmento (periodogramma $|X(f)|^2$);
+  \item si fa la \textbf{media} dei periodogrammi.
+\end{enumerate}
+Risultato: la PSD della finestra, $[\text{frequenze}\times\text{canali}]$. Mediare $K$ periodogrammi riduce la varianza della stima di circa un fattore $K$, al prezzo di segmenti più corti, cioè di una risoluzione in frequenza peggiore.
+
+\subsection{PSD nel tempo (spettrogramma)}
+Si fa scorrere una finestra con sovrapposizione: si ottengono $N$ PSD, ciascuna $[\text{frequenze}\times\text{canali}]$, cioè un array $[\text{finestre}\times\text{frequenze}\times\text{canali}]$.
+Il numero di PSD dipende dallo spostamento della finestra: $N_{PSD} < N_{campioni}$.
+
+\subsection{Trucchi per le prestazioni}
+Welch è costoso (molte FFT interne), ma \textbf{la maggior parte delle FFT interne viene ricalcolata} nella finestra successiva. Riusando le FFT vecchie si accelera molto.
+È ciò che fa \texttt{proc\_spectrogram}:
+\begin{lstlisting}
+[PSD, f] = proc_spectrogram(data, wlength, wshift, pshift, samplerate [, mlength])
+% data       [samples x channels]
+% wlength    lunghezza della finestra interna (periodogramma)  [s]
+% wshift     shift della finestra esterna (= frame)            [s]
+% pshift     shift delle finestre interne                      [s]
+% mlength    lunghezza della media mobile (Welch)    default 1 [s]
+% PSD        [windows x frequencies x channels]
+\end{lstlisting}
+Si calcola \emph{una volta sola} lo spettrogramma di tutte le finestre interne (MATLAB \texttt{spectrogram}), poi si applica una \textbf{media mobile causale} di durata \texttt{mlength}
+lungo l'asse del tempo: ogni uscita è la media dei periodogrammi delle finestre interne nell'ultimo secondo, cioè una stima di Welch, ma senza ricalcolare le FFT.
+
+\subsection{Requisiti real-time}
+\begin{itemize}
+  \item all'istante $t_0$ si considera la finestra \emph{nel passato} (es. 0,5 s);
+  \item si calcola la PSD (es. con shift interno di 0,25 s), e \textbf{questo deve avvenire prima che arrivino nuovi dati} (es. entro 0,0625 s);
+  \item questo è il valore della PSD in $t_0$;
+  \item poi si sposta la finestra (es. di 0,0625 s) e si ripete.
+\end{itemize}
+
+\begin{lab}[HW2 (Lab06) -- spettrogramma sul dataset]
+In \file{hw2/2223755\_Lab06\_Preprocessing.m}:
+\begin{lstlisting}
+wlength = 0.5;    % 256 campioni -> NFFT = max(256, 2^nextpow2(256)) = 256
+pshift  = 0.25;   % finestre interne ogni 128 campioni
+wshift  = 0.0625; % 32 campioni = frame rate 16 Hz
+mlength = 1;      % media mobile di 1 s (Welch)
+[PSD, f] = proc_spectrogram(s_lap, wlength, wshift, pshift, 512, mlength);
+% PSD{1}: [5361 x 129 x 16]  (finestre x frequenze x canali)
+PSD = PSD(:, (4:2:48)/2 + 1, :);   % 23 frequenze 4..48 Hz
+\end{lstlisting}
+\begin{itemize}
+  \item \textbf{129 frequenze}: con NFFT $=256$ si hanno $256/2+1=129$ bin da 0 a 256 Hz (Nyquist), con risoluzione $\Delta f = f_s/\mathrm{NFFT} = 512/256 = \SI{2}{Hz}$.
+  Per questo il bin della frequenza $f$ ha indice $f/2+1$.
+  \item Si tengono 4--48 Hz a passo 2 Hz: \textbf{23 frequenze} $\times$ 16 canali $=$ \textbf{368 feature} per finestra.
+  \item Gli eventi vanno convertiti da campioni a finestre: \texttt{proc\_pos2win(POS, wshift*fs, 'backward', wlength*fs)}.
+  Il codice nota che gli eventi convertiti risultano circa 0,44 s (7 finestre) ``in ritardo'', perché \texttt{proc\_pos2win} non tiene conto della media mobile di 1 s: è il ritardo intrinseco di una stima causale.
+  \item In \file{hw2/2223755\_Lab06\_Analysis.m} si calcolano ERD/ERS per ogni coppia tempo--frequenza ($100(A-R)/R$, con R = fissazione) e si disegnano mappe tempo--frequenza su C3, Cz, C4.
+  Risultato: both hands $\Rightarrow$ ERD in $\beta$ (18--26 Hz) su C3 e C4 (più forte su C3, media $-47\%$); both feet $\Rightarrow$ ERD $\beta$ più forte su \textbf{Cz} (media $-51\%$) ed ERS $\mu$ su C3.
+  Le mappe mostrano che l'ERD è concentrato in 18--26 Hz, un'informazione che la sola banda fissa di HW1 non dava.
+\end{itemize}
+\end{lab}
+
+\section{Spettrogramma: una nuova dimensione nei dati EEG}
+\begin{itemize}
+  \item Con la PSD si estrae la potenza dell'EEG a frequenze diverse: è utile per le BMI MI, dove la modulazione riguarda sotto-bande specifiche di $\mu/\beta$.
+  \item La PSD aggiunge una \textbf{nuova dimensione} (spettrale) e moltissimi dati.
+  \item In MATLAB la struttura dati è una matrice 3D.
+\end{itemize}
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+& Analisi temporale & Analisi spettrale \\
+\midrule
+struttura & 2D: $[\text{campioni}\times\text{canali}]$ & 3D: $[\text{finestre}\times\text{frequenze}\times\text{canali}]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Ogni finestra $W_0, W_1, \dots$ del dato temporale diventa una ``fetta'' $[\text{frequenze}\times\text{canali}]$ del cubo.
+Esempio: estraendo 23 frequenze da 0,5 s di EEG a 16 canali e 512 Hz si ottengono $23\times16 = 368$ valori (feature) per finestra.
+\begin{attenzione}[refuso nelle slide]
+La slide 51 riporta 386 feature: $23\times16 = 368$.
+\end{attenzione}
+Quali sono le feature più informative? È la domanda del Capitolo~\ref{ch:L09}.
+
+\section{Risorse}
+Mike X Cohen, \emph{Analyzing Neural Time Series Data: Theory and Practice}, MIT Press 2014, e i suoi tutorial online.
+
+\section{Riepilogo}
+\begin{itemize}
+  \item Molti strumenti per elaborare l'EEG: detrending, filtri spaziali, filtri temporali, PSD. Servono a pulire i dati e ad aumentare la risoluzione spaziale e spettrale.
+  \item Nelle BMI bisogna rispettare \textbf{causalità} e requisiti \textbf{real-time}: è disponibile solo una porzione di dati (es. 0,5 s), il futuro non si conosce, e l'elaborazione deve finire prima che arrivino nuovi dati.
+\end{itemize}

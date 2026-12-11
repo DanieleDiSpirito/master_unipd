@@ -8,3 +8,5 @@ neurorobotics/book.pdf
 /neurorobotics/**/*.gdf
 /neurorobotics/**/ah7.*.mat
 /neurorobotics/slides
+/neurorobotics/**/*_features.mat
+/neurorobotics/**/*_decoder.mat
